@@ -1,0 +1,113 @@
+"""
+izan_uygulama.py  -  IZAN WEB UYGULAMASI (urun)
+================================================
+Colab'da calistirinca paylasilabilir bir web adresi verir.
+Girdi turleri:
+  - Metin: iddiayi yazin ya da gonderiyi yapistirin (Izan cumle cumle arar)
+  - Fotograf: gorseldeki yazi Turkce metin tanima (OCR) ile okunur; ayrica
+    fotograf bilgisi (EXIF) ve tersine gorsel arama baglantilari gosterilir
+  - Video/ses: konusma Whisper ile yaziya dokulur; videodan anahtar kareler
+    cikarilir ve her kare icin tersine gorsel arama baglantilari verilir
+  - "Internette ara" secenegi (deneysel): arsivde yoksa internette kanit arar
+Izan, gorselin ya da videonun KENDISININ sahte/eski/yapay zeka uretimi olup
+olmadigina karar vermez; kullaniciyi bunu kontrol edebilecegi araclara goturur.
+"""
+import os, sys, html
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gradio as gr
+from izan_cekirdek import Izan, IzanGorsel, html_olustur, gorsel_html
+from izan_web import anahtar_kareler, tersine_arama_baglantilari, fotograf_bilgisi
+
+KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+izan = Izan(f"{KOK}/cikti")
+izan_gorsel = IzanGorsel(f"{KOK}/cikti")   # gorsel arsiv Colab'da 15_gorsel_arsiv.py ile olusturulur
+_whisper = None
+
+def gorselden_yazi(yol):
+    import pytesseract
+    from PIL import Image
+    return " ".join(pytesseract.image_to_string(Image.open(yol), lang="tur").split())
+
+def videodan_yazi(yol):
+    global _whisper
+    import whisper
+    if _whisper is None:
+        _whisper = whisper.load_model("small")   # GPU varsa otomatik kullanir
+    return _whisper.transcribe(yol, language="tr")["text"].strip()
+
+def herkese_acik_adres(yol, istek):
+    """Colab'daki paylasim adresi uzerinden dosyanin herkese acik adresi (tersine arama icin gerekli)."""
+    if istek is None:
+        return None
+    host = istek.headers.get("host", "")
+    if "gradio.live" not in host:
+        return None
+    return f"https://{host}/gradio_api/file={yol}"
+
+def baglanti_html(yollar, istek):
+    satirlar = []
+    for i, y in enumerate(yollar, 1):
+        url = herkese_acik_adres(y, istek)
+        if url:
+            b = tersine_arama_baglantilari(url)
+            satirlar.append(f"<li>Görsel {i}: " + " · ".join(f"<a href='{html.escape(v)}' target='_blank'>{k}</a>" for k, v in b.items()) + "</li>")
+    if not satirlar:
+        return ("<p style='font-size:13px;color:#555'>Tersine görsel arama: görseli/kareyi indirip "
+                "<a href='https://lens.google.com' target='_blank'>Google Lens</a>, "
+                "<a href='https://yandex.com/images' target='_blank'>Yandex Görsel</a> ya da "
+                "<a href='https://tineye.com' target='_blank'>TinEye</a> sayfasına sürükleyin. "
+                "Görüntünün ilk ne zaman ve nerede yayımlandığına bakın.</p>")
+    return ("<p style='font-size:13px;color:#555'><b>Tersine görsel arama</b> — görüntü daha önce başka bir olay için "
+            "yayımlanmış mı? Tıklayın ve ilk yayım tarihine bakın:</p><ul style='font-size:13px'>" + "".join(satirlar) + "</ul>")
+
+def calistir(iddia, haber_metni, gorsel, video, web, istek: gr.Request = None):
+    notlar, kareler, gorsel_bilgi = [], [], ""
+    iddia = (iddia or "").strip()
+    if gorsel:
+        notlar.append(fotograf_bilgisi(gorsel))
+        gorsel_bilgi = baglanti_html([gorsel], istek)
+        if not iddia:
+            okunan = gorselden_yazi(gorsel)
+            if len(okunan) < 15:
+                return ("<p>Görselde okunabilir bir yazı bulunamadı. Bu görselle birlikte ne iddia ediliyor? "
+                        "Gönderideki açıklamayı <b>İddia</b> kutusuna yazın.</p>" + gorsel_bilgi), "\n".join(notlar), []
+            iddia = okunan; notlar.append(f"Görselden okunan yazı: “{okunan[:300]}”")
+    if video:
+        kareler = anahtar_kareler(video)
+        gorsel_bilgi += baglanti_html(kareler, istek)
+        if not iddia:
+            iddia = videodan_yazi(video); notlar.append(f"Videodaki konuşmanın yazıya dökümü: “{iddia[:300]}”")
+    if not iddia:
+        return "<p>Lütfen bir iddia yazın ya da fotoğraf/video yükleyin.</p>", "", []
+    sonuc = izan.kontrol_et(iddia, haber_metni, web=web)
+    gorsel_sonuc = ""
+    if gorsel:
+        gorsel_sonuc += gorsel_html(izan_gorsel.kontrol(gorsel, iddia), "Bu görsel")
+    for n, k in enumerate(kareler, 1):
+        gorsel_sonuc += gorsel_html(izan_gorsel.kontrol(k, iddia), f"Videonun {n}. karesi")
+    return gorsel_sonuc + html_olustur(sonuc) + gorsel_bilgi, "\n".join(notlar), kareler
+
+with gr.Blocks(title="İzan") as uygulama:
+    gr.Markdown("## İzan — gerekçesini gösteren yanlış bilgi kontrolü\n"
+                "İzan önce daha önce doğrulanmış iddialardan oluşan arşivinde arar. "
+                "Kararı körü körüne kabul etmeyin: sarı ile işaretlenen gerekçeyi ve kaynağı okuyun.")
+    with gr.Row():
+        with gr.Column():
+            iddia = gr.Textbox(label="İddia", placeholder="Hatay'da baraj patladı", lines=2)
+            metin = gr.Textbox(label="Haber metni (isteğe bağlı)", lines=4,
+                               placeholder="İddiayla ilgili bulduğunuz bir haberi buraya yapıştırırsanız İzan onu kanıt olarak okur.")
+            gorsel = gr.Image(label="Fotoğraf / ekran görüntüsü (isteğe bağlı)", type="filepath")
+            video = gr.File(label="Video ya da ses (isteğe bağlı)", file_types=["video", "audio"], type="filepath")
+            web = gr.Checkbox(label="Arşivde yoksa internette ara (deneysel, internet gerekir)", value=False)
+            dugme = gr.Button("Kontrol et", variant="primary")
+        with gr.Column():
+            cikti = gr.HTML()
+            okunan = gr.Textbox(label="Görsel/videodan okunan bilgiler", interactive=False, lines=3)
+            galeri = gr.Gallery(label="Videodan çıkarılan anahtar kareler", columns=3, height="auto")
+    dugme.click(calistir, [iddia, metin, gorsel, video, web], [cikti, okunan, galeri])
+
+if __name__ == "__main__":
+    import tempfile
+    # Colab'da paylasilabilir adres icin share=True; kendi bilgisayarinizda IZAN_PAYLAS=0 yapabilirsiniz
+    uygulama.launch(share=os.environ.get("IZAN_PAYLAS", "1") == "1", server_port=int(os.environ.get("IZAN_PORT", "7860")),
+                    allowed_paths=[tempfile.gettempdir()])
