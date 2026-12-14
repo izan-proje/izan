@@ -12,8 +12,11 @@ A) "Gerekce seciciniz basit bir yontemden daha mi iyi?"
    Not: "ozete en benzeyen cumle" ozeti gordugu icin hile sayilir; raporda
    bu zaten "ust sinir" olarak verilmistir.
 
-B) "Gerekce secici gercekten neyi ogreniyor? Sadece cumlenin yerini mi?"
-   Ozellik gruplarini tek tek cikararak (ablasyon) seciciyi yeniden egitiriz.
+B) Ablasyon (ozellik gruplarini cikarma) bu dosyada YAPILMAZ.
+   Ablasyon tasarim kararlarini etkiledigi icin test verisiyle yapilmamalidir;
+   ayri dosyada (26_ablasyon.py, Izan_Ablasyon.ipynb) yalnizca egitim verisinde
+   5 katli capraz dogrulamayla yapilmistir. Burada test verisi yalnizca son
+   karsilastirma icin bir kez kullanilir.
 
 C) "Farklar ne kadar buyuk?"  -> etki buyuklukleri
    - Eslestirilmis karsilastirmalarda: Cohen d_z ve sirali-iki-serili korelasyon (r)
@@ -54,45 +57,22 @@ def belge_cumleleri(df):
 E, T = belge_cumleleri(egitim), belge_cumleleri(test)
 E["etiket"] = (E.groupby("belge")["skor_duzeltici"].transform("max") == E["skor_duzeltici"]).astype(int)
 
-# ---------------------------------------------------------------- B) ABLASYON
-# Ozellik gruplari: kelimeler (TF-IDF), konum (sira/n, ilk cumle mi), iddiaya benzerlik, uzunluk
-def ozellikler(D, vek, gruplar, fit=False):
-    parcalar = []
-    if "kelime" in gruplar:
-        parcalar.append(vek.fit_transform(D["cumle"]) if fit else vek.transform(D["cumle"]))
-    ek = []
-    if "konum" in gruplar: ek += [D["sira"] / D["n"], (D["sira"] == 0).astype(float)]
-    if "iddia" in gruplar: ek += [D["iddia_benzerlik"]]
-    if "uzunluk" in gruplar: ek += [np.log1p(D["cumle"].str.len())]
-    if ek: parcalar.append(csr_matrix(np.c_[tuple(ek)].astype(float)))
-    return hstack(parcalar).tocsr()
+# ---------------------------------------------------------------- IZAN GERECE SECICISI (son hali)
+# Ozellikler ve ayarlar onceden sabitlenmistir; test verisine bakilarak secilmemistir.
+def ozellikler(D, vek, fit=False):
+    X = vek.fit_transform(D["cumle"]) if fit else vek.transform(D["cumle"])
+    ek = np.c_[D["sira"] / D["n"], (D["sira"] == 0).astype(float), D["iddia_benzerlik"], np.log1p(D["cumle"].str.len())]
+    return hstack([X, csr_matrix(ek.astype(float))]).tocsr()
 
-def secici_egit(gruplar):
-    vek = TfidfVectorizer(max_features=20000, ngram_range=(1, 2), min_df=3, sublinear_tf=True, preprocessor=tr_kucuk)
-    m = LogisticRegression(max_iter=2000, class_weight="balanced", C=0.5, random_state=42)
-    m.fit(ozellikler(E, vek, gruplar, fit=True), E["etiket"])
-    return m.predict_proba(ozellikler(T, vek, gruplar))[:, 1]
+vek = TfidfVectorizer(max_features=20000, ngram_range=(1, 2), min_df=3, sublinear_tf=True, preprocessor=tr_kucuk)
+secici = LogisticRegression(max_iter=2000, class_weight="balanced", C=0.5, random_state=42).fit(ozellikler(E, vek, fit=True), E["etiket"])
+T["_p"] = secici.predict_proba(ozellikler(T, vek))[:, 1]
 
 def sec(skor_sutunu):
     """Her belgede skor_sutunu en yuksek cumlenin duzeltici-F1 puani."""
     return T.loc[T.groupby("belge")[skor_sutunu].idxmax(), ["belge", "skor_duzeltici"]].set_index("belge")["skor_duzeltici"]
-
-TUM = ["kelime", "konum", "iddia", "uzunluk"]
-ablasyon_tanim = {
-    "Tum ozellikler (Izan)": TUM,
-    "Kelimeler olmadan": ["konum", "iddia", "uzunluk"],
-    "Konum olmadan": ["kelime", "iddia", "uzunluk"],
-    "Iddiaya benzerlik olmadan": ["kelime", "konum", "uzunluk"],
-    "Uzunluk olmadan": ["kelime", "konum", "iddia"],
-    "Yalnizca kelimeler": ["kelime"],
-    "Yalnizca konum": ["konum"],
-}
-ablasyon = {}
-for ad, g in ablasyon_tanim.items():
-    T["_p"] = secici_egit(g)
-    ablasyon[ad] = sec("_p")
-    print(f"Ablasyon  {ad:28s}: {ablasyon[ad].mean():.3f}")
-izan = ablasyon["Tum ozellikler (Izan)"]
+izan = sec("_p")
+print(f"Izan gerekce secicisi (test): {izan.mean():.3f}")
 
 # ---------------------------------------------------------------- A) BASIT YONTEMLER
 T["uzunluk"] = T["cumle"].str.len()
@@ -138,7 +118,6 @@ for ad, s in yontemler.items():
     karsilastirma[ad] = eslestirilmis(izan.values, s.values)
     print(f"Izan - {ad:36s}: {karsilastirma[ad]}")
 
-ablasyon_k = {ad: eslestirilmis(izan.values, s.reindex(izan.index).values) for ad, s in ablasyon.items() if ad != "Tum ozellikler (Izan)"}
 
 def cohen_h(p1, p2): return round(float(abs(2 * np.arcsin(np.sqrt(p1)) - 2 * np.arcsin(np.sqrt(p2)))), 2)
 d1 = json.load(open(f"{KOK}/cikti/deney1_sonuc.json")); d3 = json.load(open(f"{KOK}/cikti/deney3_sonuc.json"))
@@ -168,8 +147,6 @@ print(json.dumps(dengeli_sonuc, ensure_ascii=False, indent=1))
 sonuc = {"n_belge": int(len(izan)),
          "yontem_ortalamalari": {ad: round(float(s.reindex(izan.index).mean()), 3) for ad, s in yontemler.items()},
          "izan_vs_yontemler": karsilastirma,
-         "ablasyon_ortalamalari": {ad: round(float(s.reindex(izan.index).mean()), 3) for ad, s in ablasyon.items()},
-         "izan_vs_ablasyon": ablasyon_k,
          "oran_etki_buyuklukleri_cohen_h": oran_etkileri,
          "dengeli_olcutler": dengeli_sonuc}
 json.dump(sonuc, open(f"{KOK}/cikti/ek_analizler.json", "w"), ensure_ascii=False, indent=2)
@@ -177,18 +154,14 @@ json.dump(sonuc, open(f"{KOK}/cikti/ek_analizler.json", "w"), ensure_ascii=False
 # ---------------------------------------------------------------- SEKIL
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt, matplotlib.ticker
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
-fig, ax = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"width_ratios": [1.15, 1]})
+fig, a = plt.subplots(figsize=(7.2, 4.0))
 TR = {"Izan gerekce secicisi": "İzan gerekçe seçicisi", "Iddiaya anlamca en benzeyen cumle": "İddiaya anlamca\nen benzeyen cümle",
       "Iddiaya kelimece en benzeyen cumle": "İddiaya kelimece\nen benzeyen cümle", "En uzun cumle": "En uzun cümle",
-      "Standart XAI": "Standart XAI", "Ilk cumle": "İlk cümle", "Rastgele cumle (beklenen)": "Rastgele cümle",
-      "Tum ozellikler (Izan)": "Tüm özellikler (İzan)", "Kelimeler olmadan": "Kelimeler olmadan", "Konum olmadan": "Konum olmadan",
-      "Iddiaya benzerlik olmadan": "İddiaya benzerlik\nolmadan", "Uzunluk olmadan": "Uzunluk olmadan",
-      "Yalnizca kelimeler": "Yalnızca kelimeler", "Yalnizca konum": "Yalnızca konum"}
-for a, veri, baslik in [(ax[0], sonuc["yontem_ortalamalari"], "Basit yöntemlerle karşılaştırma"),
-                        (ax[1], sonuc["ablasyon_ortalamalari"], "Ablasyon: hangi özellik ne kadar katkı veriyor?")]:
-    ad = list(veri)[::-1]; d = [veri[k] for k in ad]
-    renk = ["#257de0" if k.startswith(("Izan", "Tum")) else "#80868b" for k in ad]
-    a.barh([TR[k] for k in ad], d, color=renk, height=0.62)
-    for i, val in enumerate(d): a.text(val + 0.003, i, f"{val:.3f}".replace(".", ","), va="center", fontsize=9)
-    a.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x:.2f}".replace(".", ","))); a.set_title(baslik, fontsize=11); a.set_xlabel("Düzeltici bilgiyle örtüşme (F1)"); a.set_xlim(0, max(d) * 1.2)
-plt.tight_layout(); plt.savefig(f"{KOK}/cikti/sekiller/ek_baseline_ablasyon.png", dpi=300); print("sekil kaydedildi")
+      "Standart XAI": "Standart XAI", "Ilk cumle": "İlk cümle", "Rastgele cumle (beklenen)": "Rastgele cümle"}
+veri = sonuc["yontem_ortalamalari"]; ad = list(veri)[::-1]; d = [veri[k] for k in ad]
+renk = ["#257de0" if k.startswith("Izan") else "#80868b" for k in ad]
+a.barh([TR[k] for k in ad], d, color=renk, height=0.62)
+for i, val in enumerate(d): a.text(val + 0.003, i, f"{val:.3f}".replace(".", ","), va="center", fontsize=9)
+a.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda x, _: f"{x:.2f}".replace(".", ",")))
+a.set_title("Gerekçe seçimi: İzan ve basit yöntemler (test seti)", fontsize=11); a.set_xlabel("Doğrulayıcının düzeltici bilgisiyle örtüşme (F1)"); a.set_xlim(0, max(d) * 1.2)
+plt.tight_layout(); plt.savefig(f"{KOK}/cikti/sekiller/ek_baseline.png", dpi=300); print("sekil kaydedildi")
