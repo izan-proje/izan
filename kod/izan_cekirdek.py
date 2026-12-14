@@ -69,6 +69,9 @@ class Izan:
         self.karar_esigi, self.gerekce_modeli = None, None
         if os.path.exists(f"{cikti_klasoru}/esik_analizi.json"):
             self.karar_esigi = json.load(open(f"{cikti_klasoru}/esik_analizi.json"))["esik_alarm_en_fazla_30"]["esik"]
+        self.guven_esigi = None   # 25_tutarlilik_denetimi.py eğitim verisinde seçer
+        if os.path.exists(f"{cikti_klasoru}/tutarlilik_denetimi.json"):
+            self.guven_esigi = json.load(open(f"{cikti_klasoru}/tutarlilik_denetimi.json")).get("guven_esigi")
         if os.path.exists(f"{cikti_klasoru}/gerekceli_karar_modeli.joblib"):
             self.gerekce_modeli = joblib.load(f"{cikti_klasoru}/gerekceli_karar_modeli.joblib")
         s = joblib.load(f"{cikti_klasoru}/gerekce_secici.joblib"); self.secici, self.secici_vek = s["secici"], s["vek"]
@@ -118,11 +121,21 @@ class Izan:
         return k, round(float(olas[S.index(k)]), 2)
 
     # 4) TUTARLILIK DENETİMİ: karar, gösterilen gerekçeyle uyuşuyor mu?
-    def tutarlilik(self, iddia, gerekce, karar):
-        """Karar-gerekce tutarlilik denetimi: yalnizca iddia + gerekce cumlesine bakan model ayni karari veriyor mu?"""
+    def tutarlilik(self, iddia, gerekce, karar, guven=None):
+        """
+        İzan ne zaman uyarmalı? İki işaret birlikte kullanılır:
+          (1) güven düşük mü? (eşik eğitim verisinde seçildi)
+          (2) gösterilen gerekçe kararı destekliyor mu? (yalnızca iddia + gerekçe cümlesine bakan ikinci model)
+        Biri bile olumsuzsa kullanıcı uyarılır ve nedeni söylenir.
+        """
         if self.gerekce_modeli is None or not gerekce: return None
         g = self.gerekce_modeli["model"].predict(self.gerekce_modeli["vek"].transform([iddia + " " + gerekce]))[0]
-        return {"tutarli": bool(g == karar), "gerekce_karari": g}
+        nedenler = []
+        if guven is not None and self.guven_esigi is not None and guven < self.guven_esigi:
+            nedenler.append("modelin bu karara güveni düşük")
+        if g != karar:
+            nedenler.append("işaretlediği gerekçe cümlesi bu kararı desteklemiyor")
+        return {"tutarli": not nedenler, "gerekce_karari": g, "nedenler": nedenler}
 
     # 5) HEPSİNİ BİRLEŞTİR: kullanıcının iddiası için tam sonucu üret.
     def kontrol_et(self, iddia, kullanici_metni=None, web=False):
@@ -151,7 +164,7 @@ class Izan:
                         k_, gv = self.model_karari(iddia, en["metin"])
                         cs, g = self.gerekce_sec(iddia, en["metin"])
                         c_ = list(self.karar.classes_).index(k_); model_c = int(np.argmax(self.karar_vek.transform(cs) @ self.karar.coef_[c_])) if cs else None
-                        sonuc["denetim"] = self.tutarlilik(iddia, cs[g] if g is not None else None, k_)
+                        sonuc["denetim"] = self.tutarlilik(iddia, cs[g] if g is not None else None, k_, gv)
                         sonuc.update(kaynak="web", karar=k_, guven=gv,
                                      karar_turu="model", web_url=en["url"], web_baslik=en["baslik"], web_tur=en["tur"],
                                      diger_kaynaklar=[(k["baslik"], k["url"], k["tur"]) for k in kaynaklar[1:]],
@@ -175,7 +188,7 @@ class Izan:
             # gerekce"dir; mavi alt cizgi ise "modelin gercekten dayandigi cumle"dir. Ikisi farkli olabilir.
             c = list(self.karar.classes_).index(sonuc["karar"])
             sonuc["model_cumlesi"] = int(np.argmax(self.karar_vek.transform(cs) @ self.karar.coef_[c]))
-            sonuc["denetim"] = self.tutarlilik(iddia, cs[g] if g is not None else None, sonuc["karar"])
+            sonuc["denetim"] = self.tutarlilik(iddia, cs[g] if g is not None else None, sonuc["karar"], sonuc.get("guven"))
         sonuc["gerekce"] = cs[g] if g is not None else None
         return sonuc
 
@@ -211,10 +224,12 @@ def html_olustur(s):
         etiket = {"Yanlış": "İzan: büyük olasılıkla YANLIŞ", "Doğru": "İzan: büyük olasılıkla DOĞRU", "Belirsiz/Karışık": "İzan: BELİRSİZ / KARIŞIK"}[s["karar"]]
         guven = f"<span style='color:#555;font-size:13px;margin-left:8px'>model güveni: %{int(round(100*s['guven']))}</span>"
     d = s.get("denetim")
-    uyari = ("<p style='background:#FDECDF;border-left:4px solid #f47230;padding:8px 10px;font-size:13px'><b>Tutarlılık uyarısı:</b> "
-             "Bu karar, gösterdiğim gerekçe cümlesiyle desteklenmiyor. Kararıma güvenmeyin; kaynağı kendiniz okuyun.</p>"
+    uyari = ("<p style='background:#FDECDF;border-left:4px solid #f47230;padding:8px 10px;font-size:13px'><b>İzan bu karardan emin değil:</b> "
+             + e("; ".join(d.get("nedenler", []))) + ". Bu kararı kesin bilgi gibi paylaşmayın; iddiayı teyit.org, "
+             "dogrulukpayi.com, malumatfurus.org gibi doğrulama sitelerinde ya da resmî kurumların açıklamalarında arayın.</p>"
              if d and not d["tutarli"] else
-             ("<p style='font-size:13px;color:#1F5E2E'>✓ Karar, gerekçe cümlesiyle tutarlı.</p>" if d else ""))
+             ("<p style='font-size:13px;color:#1F5E2E'>✓ Model bu karardan yeterince emin ve işaretlediği gerekçe kararı destekliyor. "
+              "Yine de bu bir doğrulayıcı kararı değil, bir tahmindir.</p>" if d else ""))
     parca = []
     for i, c in enumerate(s["cumleler"][:12]):
         t = e(c)

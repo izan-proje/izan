@@ -1,5 +1,5 @@
 """
-25_tutarlilik_denetimi.py  —  KARAR–GEREKÇE TUTARLILIK DENETİMİ (projenin yeni katkısı)
+25_tutarlilik_denetimi.py  —  İZAN NE ZAMAN UYARMALI? GÜVEN PUANI VE KARAR–GEREKÇE TUTARLILIĞI
 ==============================================================================
 
 AMAÇ (bu dosya ne işe yarar?)
@@ -80,6 +80,32 @@ sonuc = {"esik": esik, "tutarli_oran_%": round(100 * float(tutarli.mean()), 1),
 # Uyarı verilen kayıtlarda hata, uyarı verilmeyenlere göre kaç kat sık?
 h_t = 1 - np.mean(tam[tutarli] == y[tutarli]); h_u = 1 - np.mean(tam[~tutarli] == y[~tutarli])
 sonuc["uyarili_kayitlarda_hata_kati"] = round(float(h_u / h_t), 2)
+
+# ---------------- Dürüst karşılaştırma: basit güven puanı aynı işi görüyor mu? ----------------
+# Güven eşiği YALNIZCA eğitim verisinde (5 katlı, katlar dışı tahmin) seçilir: eğitimde kararların %20'si uyarı alır.
+from sklearn.base import clone
+from sklearn.model_selection import StratifiedKFold
+egitim = pd.read_csv(f"{KOK}/veri/egitim.csv"); metin = lambda d: d["claim"] + " " + d["evidence"].astype(str)
+ye = egitim["kategori"].values; oof = np.zeros((len(egitim), len(S)))
+for tr, va in StratifiedKFold(5, shuffle=True, random_state=42).split(egitim, ye):
+    v = clone(km["vek"]); m = clone(km["model"]).fit(v.fit_transform(metin(egitim).iloc[tr]), ye[tr])
+    oof[va] = m.predict_proba(v.transform(metin(egitim).iloc[va]))[:, [list(m.classes_).index(s) for s in S]]
+guven_f = lambda P, k: P[np.arange(len(P)), [S.index(x) for x in k]]
+guven_esigi = float(np.quantile(guven_f(oof, karar(oof)), 0.20))
+P_test = km["model"].predict_proba(km["vek"].transform(metin(test)))
+guven = guven_f(P_test, tam); hata = tam != y
+def uyari_olc(u):
+    return {"uyari_orani_%": round(100 * float(u.mean()), 1), "uyarili_hata_%": round(100 * float(hata[u].mean()), 1),
+            "uyarisiz_hata_%": round(100 * float(hata[~u].mean()), 1), "hata_kati": round(float(hata[u].mean() / hata[~u].mean()), 2),
+            "yakalanan_hata_%": round(100 * float(hata[u].sum() / hata.sum()), 1),
+            "uyarisiz_kayitlarda_hep_yanlis_deme_dogrulugu_%": round(100 * float(np.mean(y[~u] == "Yanlış")), 1)}
+dusuk = guven < guven_esigi
+birlesik = dusuk | ~tutarli
+ayni_oran = np.isin(np.arange(len(y)), np.argsort(guven)[:int(birlesik.sum())])
+sonuc["guven_esigi"] = round(guven_esigi, 3)
+sonuc["uyari_karsilastirma"] = {"yalnizca_tutarlilik": uyari_olc(~tutarli), "yalnizca_dusuk_guven": uyari_olc(dusuk),
+                                "birlesik_izan": uyari_olc(birlesik), "ayni_oranda_dusuk_guven": uyari_olc(ayni_oran)}
+sonuc["taban_hep_yanlis_dogruluk_%"] = round(100 * float(np.mean(y == "Yanlış")), 1)
 # S3: etiket ters cevrildiginde (Yanlis <-> Dogru) gerekce modeli celiskiyi yakalar mi?
 ters = {"Yanlış": "Doğru", "Doğru": "Yanlış"}
 maske = np.isin(tam, ["Yanlış", "Doğru"])

@@ -150,6 +150,23 @@ def bir_bolme(tohum):
     sonuc["tutarli_dogruluk_%"] = 100 * np.mean(t_esik[tutarli] == y[tutarli])
     sonuc["uyarili_dogruluk_%"] = 100 * np.mean(t_esik[~tutarli] == y[~tutarli])
     sonuc["uyarili_hata_kati"] = h_u / h_t
+    # Karşılaştırma: aynı sayıda kayda, modelin EN AZ EMİN olduğu kararlarda uyarı verilseydi?
+    guven = Pt[np.arange(len(Pt)), [S.index(k) for k in t_esik]]
+    dusuk = np.isin(np.arange(len(Pt)), np.argsort(guven)[:int((~tutarli).sum())])
+    hata = t_esik != y
+    sonuc["dusuk_guven_uyari_hata_kati"] = hata[dusuk].mean() / hata[~dusuk].mean()
+    # Birleşik uyarı: güven eşiği bu bölmenin EĞİTİM verisinde (OOF) kararların %20'si uyarı alacak biçimde seçilir
+    oof_k = esikli(oof, S, esik); oof_g = oof[np.arange(len(oof)), [S.index(k) for k in oof_k]]
+    c_guven = float(np.quantile(oof_g, 0.20))
+    birlesik = (guven < c_guven) | (~tutarli)
+    ayni_oran = np.isin(np.arange(len(Pt)), np.argsort(guven)[:int(birlesik.sum())])
+    sonuc["birlesik_uyari_orani_%"] = 100 * birlesik.mean()
+    sonuc["birlesik_yakalanan_hata_%"] = 100 * hata[birlesik].sum() / hata.sum()
+    sonuc["ayni_oranda_dusuk_guven_yakalanan_hata_%"] = 100 * hata[ayni_oran].sum() / hata.sum()
+    sonuc["birlesik_uyarisiz_dogruluk_%"] = 100 * (1 - hata[~birlesik].mean())
+    sonuc["birlesik_uyarisiz_hep_yanlis_%"] = 100 * np.mean(y[~birlesik] == "Yanlış")
+    sonuc["taban_hep_yanlis_dogruluk_%"] = 100 * np.mean(y == "Yanlış")
+    sonuc["izan_esikli_dogruluk_%"] = 100 * np.mean(t_esik == y)
     print(f"Bölme {tohum}: " + ", ".join(f"{k}={v:.3f}" for k, v in sonuc.items() if k != "tohum"))
     return sonuc
 
