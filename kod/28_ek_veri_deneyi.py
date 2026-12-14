@@ -20,7 +20,8 @@ NE GİRER? (girdi)
   - dogrulukpayi.com (ilk çalıştırmada sayfa sayfa, yavaşça indirilir; ~10 dakika)
 
 NE ÇIKAR? (çıktı)
-  - veri/teyit_ek.csv, veri/dogrulukpayi_ek.csv (temizlenmiş ek veriler)
+  - veri/teyit_ek.csv.gz, veri/dogrulukpayi_ek.csv (temizlenmiş ek veriler; Drive'da
+    hazır durur, varsa yeniden indirilmez)
   - cikti/ek_veri.json
   - cikti/sekiller/ek_veri.png
 
@@ -59,7 +60,8 @@ fctr = pd.concat([egitim, test], ignore_index=True)
 
 # ---------------- 1) Ek veriyi indir ve temizle ----------------
 # teyit.org analizlerini indirip FCTR ile çakışanları ve test iddialarına benzeyenleri atıyoruz.
-if not os.path.exists(f"{V}/teyit_ek.csv"):
+TEYIT = f"{V}/teyit_ek.csv.gz"          # sıkıştırılmış dosya (Drive sınırına sığması için)
+if not os.path.exists(TEYIT):
     from huggingface_hub import hf_hub_download
     from sentence_transformers import SentenceTransformer
     ham = pd.read_csv(hf_hub_download("HuntNes/teyit-analizleri", "teyit_analizleri.csv", repo_type="dataset"))
@@ -82,9 +84,9 @@ if not os.path.exists(f"{V}/teyit_ek.csv"):
         if i in atilan: continue
         tut.append(i); atilan.update(np.where(B[i] >= 0.92)[0].tolist())
     ek = ek.iloc[tut][["claim", "evidence", "kategori", "url"]]
-    ek.to_csv(f"{V}/teyit_ek.csv", index=False)
+    ek.to_csv(TEYIT, index=False)
     json.dump({"etiket_uyumu_ortak_adreslerde": uyum, "ortak_adres_sayisi": int(len(o))}, open(f"{C}/ek_veri_temizlik.json", "w"))
-ek = pd.read_csv(f"{V}/teyit_ek.csv")
+ek = pd.read_csv(TEYIT)
 temizlik = json.load(open(f"{C}/ek_veri_temizlik.json")) if os.path.exists(f"{C}/ek_veri_temizlik.json") else {}
 print("Ek veri:", len(ek), ek["kategori"].value_counts().to_dict(), temizlik)
 
@@ -137,7 +139,7 @@ if not os.path.exists(f"{V}/dogrulukpayi_ek.csv"):
     dp = dp[(dp["claim"].str.len() > 15) & (dp["evidence"].str.len() > 200)].drop_duplicates("claim")
     m = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
     kod = lambda s: m.encode(s.map(arama_metni).tolist(), batch_size=64, normalize_embeddings=True, show_progress_bar=False)
-    teyit = pd.read_csv(f"{V}/teyit_ek.csv")
+    teyit = pd.read_csv(TEYIT)
     dp = dp[(kod(dp["claim"]) @ kod(pd.concat([fctr["claim"], teyit["claim"]])).T).max(1) < 0.85]   # FCTR'ye ve teyit ek verisine benzeyenleri at
     dp.to_csv(f"{V}/dogrulukpayi_ek.csv", index=False)
 dp = pd.read_csv(f"{V}/dogrulukpayi_ek.csv")
