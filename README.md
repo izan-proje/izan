@@ -42,6 +42,7 @@ python kod/01_veri_hazirlama.py
 | 25 | Karar–gerekçe tutarlılık denetimi |
 | 26 | Ablasyon |
 | 27 | 5 farklı bölmede tekrar ve hata analizi |
+| 28 | Eğitime ek veri ekleme deneyi |
 | calistir.py | Adımları çalıştırır, her koşuyu tarih-saatli klasöre kaydeder |
 | izan_*.py | İzan uygulaması |
 
