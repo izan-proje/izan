@@ -1,0 +1,7 @@
+veri/
+cikti/
+__pycache__/
+*.joblib
+*.npy
+4_Anket_Verisi/*.csv
+!4_Anket_Verisi/*_veri_sablonu.csv
