@@ -11,6 +11,8 @@ Projede üç soruya bakıyoruz:
 
 `Izan_Colab.ipynb` defterini Colab'da açıp hücreleri sırayla çalıştırın. BERTurk adımı için GPU gerekir. Sonuçlar ve şekiller `cikti/` klasörüne yazılır.
 
+Her çalıştırma `5_Calisma_Sonuclari/` altında tarih-saat adlı ayrı bir klasöre kaydedilir (sonuçlar, şekiller, adım süreleri, ekran çıktıları, donanım bilgisi). Adımları tek tek çalıştırmak için: `python kod/calistir.py 04 05`.
+
 Ablasyon ayrı defterdedir: `Izan_Ablasyon.ipynb`. Bu defter test verisini kullanmaz; yalnızca eğitim verisinde 5 katlı çapraz doğrulama yapar.
 
 Yerelde çalıştırmak için:
@@ -40,6 +42,7 @@ python kod/01_veri_hazirlama.py
 | 25 | Karar–gerekçe tutarlılık denetimi |
 | 26 | Ablasyon |
 | 27 | 5 farklı bölmede tekrar ve hata analizi |
+| calistir.py | Adımları çalıştırır, her koşuyu tarih-saatli klasöre kaydeder |
 | izan_*.py | İzan uygulaması |
 
 Test verisine bakılarak hiçbir ayar yapılmamıştır; eşik ve ablasyon yalnızca eğitim verisinde seçilmiştir.
