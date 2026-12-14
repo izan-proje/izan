@@ -50,7 +50,7 @@ SIRA = ["00_veri_indir", "01_veri_hazirlama", "02_model_egitimi", "03_xai_acikla
         "05_gerekce_degerlendirme", "06_uzman_hizali_gerekce", "07_zaman_ve_afet", "08_arsiv_olustur",
         "14_arsiv_degerlendirme", "11_guclendirme", "16_saglamlik_kontrolleri", "17_once_gerekce_sonra_karar",
         "18_uzman_maddeleri", "21_ek_analizler", "24_esik_analizi", "09_anket_maddeleri", "25_tutarlilik_denetimi",
-        "26_ablasyon", "27_tekrar_ve_hata_analizi", "12_berturk", "15_gorsel_arsiv", "10_sekiller", "13_ek_sekiller"]
+        "26_ablasyon", "27_tekrar_ve_hata_analizi", "28_ek_veri_deneyi", "12_berturk", "15_gorsel_arsiv", "10_sekiller", "13_ek_sekiller"]
 AGIR = {"12_berturk", "15_gorsel_arsiv"}
 
 def simdi():
@@ -151,6 +151,8 @@ S = [("Kara kutu Makro F1 (test)", al(oku("ek_analizler.json"), "dengeli_olcutle
      ("Tutarlılık: uyarılı kararlarda hata kaç kat sık", al(oku("tutarlilik_denetimi.json"), "uyarili_kayitlarda_hata_kati")),
      ("Arşiv araması: doğru iddia ilk sırada (%)", al(oku("arsiv_degerlendirme.json"), "sinav", "karma", "ilk1")),
      ("5 bölme ortalaması: İzan gerekçesi (F1)", al(oku("tekrar_ve_hata.json"), "ozet", "gerekce_izan_F1", "ortalama")),
+     ("Ek veri (+teyit.org): 5 bölme Makro F1", al(oku("ek_veri.json"), "fctr_arti_ek", "ozet", "esikli_macroF1", "ort")),
+     ("Ek veri (+teyit.org): 5 bölme yanlış alarm %", al(oku("ek_veri.json"), "fctr_arti_ek", "ozet", "esikli_yanlis_alarm", "ort")),
      ("BERTurk (iddia + kanıt) Makro F1", al(oku("berturk_sonuc.json"), "berturk_iddia_kanit", "test_macroF1"))]
 md = [f"# İzan — koşu {bilgi['kosu']}", "",
       f"Bilgisayar: GPU {bilgi['bilgisayar']['gpu']} · Python {bilgi['bilgisayar']['python']} · rastgelelik tohumu 42", "",
