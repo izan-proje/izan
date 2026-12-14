@@ -1,20 +1,44 @@
 """
-11_guclendirme.py  -  PROJEYI GUCLENDIREN UC EK ANALIZ
-======================================================
-A) KISAYOLU KAPATMAK: Deney 1 kara kutunun platform adini ezberledigini
-   gosterdi. Peki bunu duzeltebilir miyiz? Iki yol deniyoruz:
-   - Maskeleme: egitimde ve testte platform adlarini "PLATFORM" ile
-     degistirmek (model platform adini hic goremez).
-   - Karsi-olgusal veri cogaltma: egitimdeki her platformlu iddianin,
-     platform adi degistirilmis kopyalarini AYNI etiketle egitime eklemek.
-     Model boylece "platform adi karari degistirmez" dersini verilerden
-     ogrenir. Sonra Deney 1'deki testi yeniden yapariz.
-B) ANLAM TABANLI GEREKCE OLCUTU: Deney 2'de kelime ortusmesi kullandik;
-   ayni anlami farkli kelimelerle anlatan cumleler dusuk puan alabilirdi.
-   Burada cumleleri cok dilli dil modeliyle anlam vektorlerine cevirip
-   uzman ozetiyle kosinus benzerligini olcuyoruz.
-C) GUVEN ARALIKLARI: Bulgularin rastlanti olmadigini gostermek icin
-   onyukleme (bootstrap, 2000 tekrar) ile %95 guven araliklari hesaplariz.
+11_guclendirme.py  —  KOPYAYI ENGELLEME DENEMELERİ VE EK ÖLÇÜTLER
+=================================================================
+
+AMAÇ (bu dosya ne işe yarar?)
+  (A) Kara kutunun platform kopyasını iki yolla kapatmayı dener; (B)
+  gerekçeleri anlam benzerliğiyle de ölçer; (C) güven aralıklarını hesaplar.
+
+BASİTÇE ANLATIRSAK
+  Kopya çeken öğrencinin kopya kâğıdını elinden almak yetiyor mu? Kâğıdı
+  alıyoruz (platform adlarını gizliyoruz) ve öğrencinin yeni sorularda
+  gerçekten daha iyi olup olmadığına bakıyoruz.
+
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+  - cikti/karar_modeli.joblib
+  - İnternet: resmî bültenler
+
+NE ÇIKAR? (çıktı)
+  - cikti/guclendirme_sonuc.json
+  - cikti/anlamsal_skorlar.npy
+
+NASIL ÇALIŞTIRILIR?
+  python kod/11_guclendirme.py   (Colab defteri, adım 9)
+
+AYRINTILAR
+  A) KISAYOLU KAPATMAK: Deney 1 kara kutunun platform adini ezberledigini
+     gosterdi. Peki bunu duzeltebilir miyiz? Iki yol deniyoruz:
+     - Maskeleme: egitimde ve testte platform adlarini "PLATFORM" ile
+       degistirmek (model platform adini hic goremez).
+     - Karsi-olgusal veri cogaltma: egitimdeki her platformlu iddianin,
+       platform adi degistirilmis kopyalarini AYNI etiketle egitime eklemek.
+       Model boylece "platform adi karari degistirmez" dersini verilerden
+       ogrenir. Sonra Deney 1'deki testi yeniden yapariz.
+  B) ANLAM TABANLI GEREKCE OLCUTU: Deney 2'de kelime ortusmesi kullandik;
+     ayni anlami farkli kelimelerle anlatan cumleler dusuk puan alabilirdi.
+     Burada cumleleri cok dilli dil modeliyle anlam vektorlerine cevirip
+     uzman ozetiyle kosinus benzerligini olcuyoruz.
+  C) GUVEN ARALIKLARI: Bulgularin rastlanti olmadigini gostermek icin
+     onyukleme (bootstrap, 2000 tekrar) ile %95 guven araliklari hesaplariz.
 """
 import sys, os, re, json, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,11 +56,13 @@ PLATFORMLAR = ["Twitter", "Instagram", "Facebook", "TikTok", "YouTube", "WhatsAp
 desen = re.compile(r"\b(" + "|".join(PLATFORMLAR) + r")", re.IGNORECASE)
 sonuc = {}
 
+# Deney 1'deki kara kutuyla aynı ayarlarda model kuran yardımcı.
 def kur(metinler, y):
     v = TfidfVectorizer(max_features=5000, ngram_range=(1, 2), min_df=2, sublinear_tf=True, preprocessor=tr_kucuk)
     m = LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42).fit(v.fit_transform(metinler), y)
     return v, m
 
+# Deney 1'in aynısını istenen bir modele uygular.
 def platform_testi(v, m, onisle=lambda s: s):
     """Deney 1'in aynisi: platform adi degisince ve rastgele kelime degisince karar ne siklikla degisiyor."""
     o = test[test["claim"].str.contains(desen)]
@@ -53,6 +79,7 @@ def platform_testi(v, m, onisle=lambda s: s):
         rs.append(np.mean(tahmin(yeni) != asil))
     return np.array(pl), np.array(rs)
 
+# Güven aralığı: veriyi 2000 kez yeniden örnekleyip sonucun hangi aralıkta değiştiğine bakar.
 def ga(x, fonk=np.mean, n=2000):
     """Onyukleme ile %95 guven araligi."""
     b = [fonk(x[rng.integers(0, len(x), len(x))]) for _ in range(n)]
@@ -64,6 +91,7 @@ dmm = pd.read_parquet(hf_hub_download("iletisim/dezenformasyon-bultenleri", "dat
 dmm = dmm[dmm["claim"].str.len().between(40, 800)]
 maske = lambda s: desen.sub("PLATFORM", str(s))
 
+# Üç model: (1) kara kutu, (2) platform adları gizlenmiş, (3) platformu değiştirilmiş kopyalarla çoğaltılmış veri.
 v0, m0 = kur(egitim["claim"], egitim["kategori"])                       # Deney 1'deki kara kutu
 v1, m1 = kur(egitim["claim"].map(maske), egitim["kategori"])            # maskeleme
 cog = [egitim]
@@ -73,6 +101,7 @@ for p in PLATFORMLAR:                                                    # karsi
 cog = pd.concat(cog).drop_duplicates(subset=["claim"])
 v2, m2 = kur(cog["claim"], cog["kategori"])
 
+# Her model için: test başarısı, platform testi ve hiç görülmemiş bültenlerde yakalama.
 A = {}
 for ad, v, m, on in [("kara_kutu", v0, m0, lambda s: s), ("maskeleme", v1, m1, maske), ("veri_cogaltma", v2, m2, lambda s: s)]:
     pl, rs = platform_testi(v, m, on)
@@ -87,6 +116,8 @@ sonuc["A_kisayol_kapatma"] = A
 from sentence_transformers import SentenceTransformer
 dil = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 from izan_cekirdek import Izan
+
+# Her test kaydı için İzan'ın ve standart XAI'nin gerekçe cümlesini bul.
 iz = Izan(f"{KOK}/cikti")
 k = joblib.load(f"{KOK}/cikti/karar_modeli.joblib"); km, kv = k["model"], k["vek"]
 satirlar = []
@@ -97,6 +128,8 @@ for _, r in test.iterrows():
     std = int(np.argmax(kv.transform(cs) @ km.coef_[list(km.classes_).index(karar)]))
     _, izn = iz.gerekce_sec(r["claim"], r["evidence"])
     satirlar.append((cs, std, izn, str(r["summary"]), r["claim"]))
+
+# Cümleleri ve özetleri dil modeliyle vektöre çevir; anlam benzerliğini (kosinüs) hesapla.
 ozet_v = dil.encode([s[3] for s in satirlar], batch_size=64, normalize_embeddings=True, show_progress_bar=False)
 B = {"izan": [], "standart_xai": [], "ilk": [], "son": [], "rastgele": [], "ust_sinir": []}
 tum = [c for s in satirlar for c in s[0]]

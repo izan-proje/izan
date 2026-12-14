@@ -1,24 +1,47 @@
 """
-26_ablasyon.py  -  ABLASYON (ABLATION) CALISMASI  -  AYRI KOD, AYRI DEFTER (Izan_Ablasyon.ipynb)
-=================================================================================================
-ONEMLI: Bu dosya TEST VERISINE HIC DOKUNMAZ. test.csv okunmaz.
+26_ablasyon.py  —  ABLASYON: HANGİ PARÇA NE KADAR İŞE YARIYOR?  (ayrı defter: Izan_Ablasyon.ipynb)
+==============================================================================
 
-Neden?  Ablasyon, "hangi ozellik ne kadar ise yariyor?" sorusunu sorar ve tasarim
-kararlarini etkiler. Bu karar test verisine bakilarak verilirse model test setini
-dolayli olarak "gormus" olur (veri sizintisi). Bu yuzden butun ablasyonlar yalnizca
-EGITIM verisinde 5 katli capraz dogrulamayla (5-fold cross-validation) yapilir.
-Test seti (n = 648) yalnizca 02-25 numarali dosyalardaki SON degerlendirmede, bir kez
-kullanilir.
+AMAÇ (bu dosya ne işe yarar?)
+  Gerekçe seçicinin özelliklerini (kelimeler, konum, iddiaya benzerlik,
+  uzunluk) ve karar modelinin girdisini (iddia, kanıt) tek tek çıkarıp
+  başarıya katkılarını ölçer. TEST VERİSİNİ HİÇ KULLANMAZ; yalnızca eğitim
+  verisinde 5 katlı çapraz doğrulama yapar.
 
-A) Gerekce secicisi ozellik ablasyonu
-   Ozellik gruplari: kelimeler (TF-IDF), konum, iddiaya benzerlik, cumle uzunlugu.
-   Gruplar tek tek cikarilir / tek basina birakilir, secici her katta yeniden egitilir.
-   Ayni belgenin cumleleri ayni katta tutulur (GroupKFold) -> belge sizintisi yok.
+BASİTÇE ANLATIRSAK
+  Bir bisikletten parçaları tek tek söküp hangisi olmadan gidemediğini
+  denemek gibi. Bunu sınav sorularıyla değil alıştırma sorularıyla
+  yapıyoruz; yoksa model sınavı önceden görmüş olurdu.
 
-B) Karar modeli girdi ablasyonu
-   Yalnizca iddia / yalnizca kanit / iddia + kanit (Izan). 5 katli tabakali capraz dogrulama.
+NE GİRER? (girdi)
+  - veri/egitim.csv (yalnızca eğitim verisi)
 
-Cikti: cikti/ablasyon.json, cikti/sekiller/ek_ablasyon.png
+NE ÇIKAR? (çıktı)
+  - cikti/ablasyon.json
+  - cikti/sekiller/ek_ablasyon.png
+
+NASIL ÇALIŞTIRILIR?
+  python kod/26_ablasyon.py   (Izan_Ablasyon.ipynb defteri)
+
+AYRINTILAR
+  ONEMLI: Bu dosya TEST VERISINE HIC DOKUNMAZ. test.csv okunmaz.
+
+  Neden?  Ablasyon, "hangi ozellik ne kadar ise yariyor?" sorusunu sorar ve tasarim
+  kararlarini etkiler. Bu karar test verisine bakilarak verilirse model test setini
+  dolayli olarak "gormus" olur (veri sizintisi). Bu yuzden butun ablasyonlar yalnizca
+  EGITIM verisinde 5 katli capraz dogrulamayla (5-fold cross-validation) yapilir.
+  Test seti (n = 648) yalnizca 02-25 numarali dosyalardaki SON degerlendirmede, bir kez
+  kullanilir.
+
+  A) Gerekce secicisi ozellik ablasyonu
+     Ozellik gruplari: kelimeler (TF-IDF), konum, iddiaya benzerlik, cumle uzunlugu.
+     Gruplar tek tek cikarilir / tek basina birakilir, secici her katta yeniden egitilir.
+     Ayni belgenin cumleleri ayni katta tutulur (GroupKFold) -> belge sizintisi yok.
+
+  B) Karar modeli girdi ablasyonu
+     Yalnizca iddia / yalnizca kanit / iddia + kanit (Izan). 5 katli tabakali capraz dogrulama.
+
+  Cikti: cikti/ablasyon.json, cikti/sekiller/ek_ablasyon.png
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +62,8 @@ egitim = pd.read_csv(f"{KOK}/veri/egitim.csv")           # YALNIZCA egitim veris
 print(f"Egitim kaydi: {len(egitim)}  (test.csv bu dosyada okunmaz)")
 
 # ---------------------------------------------------------------- A) GEREKCE SECICISI
+
+# Her kanıt metnini cümlelere ayırır ve her cümlenin uzman özetine benzerliğini hesaplar.
 def belge_cumleleri(df):
     s = []
     for bi, r in df.reset_index(drop=True).iterrows():
@@ -55,6 +80,7 @@ E = belge_cumleleri(egitim)
 E["etiket"] = (E.groupby("belge")["skor_duzeltici"].transform("max") == E["skor_duzeltici"]).astype(int)
 print(f"Egitim belgeleri: {E['belge'].nunique()}, cumleler: {len(E)}")
 
+# İstenen özellik gruplarından (kelime, konum, iddia, uzunluk) girdi tablosu oluşturur.
 def ozellikler(D, vek, gruplar, fit=False):
     parcalar = []
     if "kelime" in gruplar:
@@ -66,6 +92,7 @@ def ozellikler(D, vek, gruplar, fit=False):
     if ek: parcalar.append(csr_matrix(np.c_[tuple(ek)].astype(float)))
     return hstack(parcalar).tocsr()
 
+# Denenecek yapılandırmalar: her satırda bir özellik grubu çıkarılır ya da tek başına bırakılır.
 TUM = ["kelime", "konum", "iddia", "uzunluk"]
 tanim = {
     "Tum ozellikler (Izan)": TUM,
@@ -76,8 +103,11 @@ tanim = {
     "Yalnizca kelimeler": ["kelime"],
     "Yalnizca konum": ["konum"],
 }
+
+# Eğitim verisini 5 parçaya böl; aynı belgenin cümleleri hep aynı parçada kalsın (sızıntı olmasın).
 katlar = list(GroupKFold(n_splits=K).split(E, groups=E["belge"]))
 
+# Her parçayı, onu hiç görmemiş bir seçiciyle puanla.
 def oof_secim(gruplar):
     """Katlar disi (out-of-fold) secim: her belge, kendisini hic gormemis bir seciciyle puanlanir."""
     p = np.zeros(len(E)); kat_ort = []
@@ -93,12 +123,14 @@ def oof_secim(gruplar):
     s = D.loc[D.groupby("belge")["_p"].idxmax(), ["belge", "skor_duzeltici"]].set_index("belge")["skor_duzeltici"]
     return s, kat_ort
 
+# Bütün yapılandırmaları çalıştır.
 secim, kat = {}, {}
 for ad, g in tanim.items():
     secim[ad], kat[ad] = oof_secim(g)
     print(f"A) {ad:28s}: {secim[ad].mean():.3f}  (katlar: {', '.join(f'{x:.3f}' for x in kat[ad])})")
 izan = secim["Tum ozellikler (Izan)"]
 
+# İki yöntem arasındaki farkın büyüklüğü, güven aralığı ve anlamlılığı.
 def eslestirilmis(a, b, n_boot=2000):
     d = np.asarray(a) - np.asarray(b)
     boot = [d[rng.integers(0, len(d), len(d))].mean() for _ in range(n_boot)]

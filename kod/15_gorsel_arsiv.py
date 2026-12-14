@@ -1,35 +1,60 @@
 """
-15_gorsel_arsiv.py  -  IZAN'IN GORSEL PARMAK IZI ARSIVI ve DENEY 5   (Colab'da, internetle)
-==========================================================================================
-FIKIR: Yanlis bilgi yayan gorsellerin onemli bir kismi YENI degildir; eski bir
-goruntu "bugun cekildi" diye yeniden paylasilir. Dogrulayicilar bu gorselleri
-daha once incelemis ve curutmustur. Izan bu curutulmus gorsellerin "parmak
-izlerini" saklarsa, yeni yuklenen bir gorselin daha once curutulup
-curutulmedigini OTOMATIK olarak bulabilir.
+15_gorsel_arsiv.py  —  GÖRSEL PARMAK İZİ ARŞİVİ (DENEY 5 VE 6)
+==============================================================
 
-ADIMLAR:
- 1) ARSIVI KURMAK: FCTR'deki her dogrulama makalesinin sayfasina gidilir
-    (sitenin robot kurallarina uyularak, istekler arasinda bekleyerek).
-    Makaledeki gorseller indirilir; kucuk simgeler/logolar elenir.
- 2) PARMAK IZI: Her gorselden iki parmak izi cikarilir:
-      - Algisal ozet (pHash): gorselin kaba yapisini 64 bitlik bir sayiya
-        cevirir; sikistirma ve boyut degisimine dayaniklidir.
-      - CLIP vektoru: yapay zeka modelinin gorselin "anlamini" 512 sayiyla
-        ozetlemesi; kirpma ve yazi eklemeye daha dayaniklidir.
-    Gorsellerin KENDISI saklanmaz (telif); yalnizca parmak izleri ve hangi
-    iddiaya ait olduklari saklanir.
- 3) DENEY 5 - SAGLAMLIK: Sosyal medyada gorseller kirpilir, sikistirilir,
-    uzerine yazi eklenir, ekran goruntusu alinir. Arsivdeki gorsellere bu
-    bozulmalar bilgisayarla uygulanir ve Izan'in bozulmus gorseli dogru
-    iddiayla eslestirip eslestiremedigi olculur. Esik degeri gorsellerin
-    yarisinda secilir, sonuc diger yarida raporlanir.
-    "Arsivde yok" durumu icin: gorselin kendi iddiasi arsivden cikarilmis gibi
-    en iyi baska eslesmeye bakilir; esigi gecerse YANLIS ESLESMEDIR.
+AMAÇ (bu dosya ne işe yarar?)
+  Doğrulama yazılarındaki görsellerin parmak izlerini çıkarır (görsellerin
+  kendisi saklanmaz). Bozulmuş görselleri doğru iddiayla eşleştirebiliyor mu
+  (Deney 5) ve görsel iddiayla uyuşuyor mu (Deney 6), ölçer.
 
-KULLANIM:
-  python kod/15_gorsel_arsiv.py                 # Colab: internetten indir + deney
-  python kod/15_gorsel_arsiv.py --sinir 200     # once 200 makaleyle hizli deneme
-  python kod/15_gorsel_arsiv.py --yerel KLASOR   # internetsiz test (klasordeki gorsellerle)
+BASİTÇE ANLATIRSAK
+  Bir fotoğraf sıkıştırılsa, kırpılsa, üzerine yazı yazılsa bile onu
+  tanıyabilir miyiz? Parmak izi gibi: kişinin elleri kirli olsa da izi
+  tanınır.
+
+NE GİRER? (girdi)
+  - veri/fctr.csv
+  - İnternet: doğrulama yazılarındaki görseller
+
+NE ÇIKAR? (çıktı)
+  - cikti/gorsel_arsiv.csv
+  - cikti/gorsel_vektorleri.npy
+  - cikti/deney5_gorsel_sonuc.json
+  - cikti/sekiller/ek_gorsel_*.png
+
+NASIL ÇALIŞTIRILIR?
+  python kod/15_gorsel_arsiv.py   (internet gerekir; Colab defteri, adım 11)
+
+AYRINTILAR
+  FIKIR: Yanlis bilgi yayan gorsellerin onemli bir kismi YENI degildir; eski bir
+  goruntu "bugun cekildi" diye yeniden paylasilir. Dogrulayicilar bu gorselleri
+  daha once incelemis ve curutmustur. Izan bu curutulmus gorsellerin "parmak
+  izlerini" saklarsa, yeni yuklenen bir gorselin daha once curutulup
+  curutulmedigini OTOMATIK olarak bulabilir.
+
+  ADIMLAR:
+   1) ARSIVI KURMAK: FCTR'deki her dogrulama makalesinin sayfasina gidilir
+      (sitenin robot kurallarina uyularak, istekler arasinda bekleyerek).
+      Makaledeki gorseller indirilir; kucuk simgeler/logolar elenir.
+   2) PARMAK IZI: Her gorselden iki parmak izi cikarilir:
+        - Algisal ozet (pHash): gorselin kaba yapisini 64 bitlik bir sayiya
+          cevirir; sikistirma ve boyut degisimine dayaniklidir.
+        - CLIP vektoru: yapay zeka modelinin gorselin "anlamini" 512 sayiyla
+          ozetlemesi; kirpma ve yazi eklemeye daha dayaniklidir.
+      Gorsellerin KENDISI saklanmaz (telif); yalnizca parmak izleri ve hangi
+      iddiaya ait olduklari saklanir.
+   3) DENEY 5 - SAGLAMLIK: Sosyal medyada gorseller kirpilir, sikistirilir,
+      uzerine yazi eklenir, ekran goruntusu alinir. Arsivdeki gorsellere bu
+      bozulmalar bilgisayarla uygulanir ve Izan'in bozulmus gorseli dogru
+      iddiayla eslestirip eslestiremedigi olculur. Esik degeri gorsellerin
+      yarisinda secilir, sonuc diger yarida raporlanir.
+      "Arsivde yok" durumu icin: gorselin kendi iddiasi arsivden cikarilmis gibi
+      en iyi baska eslesmeye bakilir; esigi gecerse YANLIS ESLESMEDIR.
+
+  KULLANIM:
+    python kod/15_gorsel_arsiv.py                 # Colab: internetten indir + deney
+    python kod/15_gorsel_arsiv.py --sinir 200     # once 200 makaleyle hizli deneme
+    python kod/15_gorsel_arsiv.py --yerel KLASOR   # internetsiz test (klasordeki gorsellerle)
 """
 import sys, os, re, io, json, time, argparse, random, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

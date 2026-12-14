@@ -1,22 +1,47 @@
 """
-14_arsiv_degerlendirme.py  -  IZAN'IN ARSIV ARAMASI NE KADAR DOGRU?
-====================================================================
-Kullanici iddiayi hicbir zaman arsivdeki kelimelerle yazmaz. Gercekci bir
-sinav icin SORGU olarak her iddianin uzman ozetindeki ilk cumleyi kullaniriz:
-ayni olayi farkli kelimelerle anlatir. Iddiayi aynen tekrar eden ozet
-cumleleri cikarilir (cok kolay olurdu).
+14_arsiv_degerlendirme.py  —  ARŞİV ARAMASI NE KADAR DOĞRU?
+===========================================================
 
-UC ARAMA YONTEMI karsilastirilir:
-  - Anlam aramasi: cok dilli dil modelinin anlam vektorleri (kosinus)
-  - Karakter aramasi: 3-5 harflik parcalar (Turkcenin ekleri icin uygun; "Hatay'da"
-    ile "Hatay'daki" ortak parcalar tasir). Ozel isimleri yakalamada guclu.
-  - Karma arama: ikisinin agirlikli toplami. AGIRLIK ve ESIK, sorgularin rastgele
-    yarisinda (ayar kumesi) secilir; sonuclar DIGER YARIDA (sinav kumesi) raporlanir.
-    Boylece "kendi sinav sorulariyla calisan" bir yanilgiya dusmeyiz.
-Arsivde ayni iddianin kopyalari olabilir (farkli kuruluslar ayni iddiayi dogrulamis).
-Anlamca neredeyse ayni olan (kosinus >= 0,85) kopyayi bulmak DOGRU sayilir.
-Iddia arsivde yokken ne olur? Hedef iddia ve kopyalari arsivden cikarilmis gibi
-en iyi kalan eslesmeye bakilir: esigi gecerse bu bir YANLIS ESLESMEDIR.
+AMAÇ (bu dosya ne işe yarar?)
+  Arşiv aramasını, doğrulayıcı özetinden alınan farklı kelimelerle yazılmış
+  sorgularla sınar. Ayarları sorguların bir yarısında seçer, sonucu diğer
+  yarısında raporlar.
+
+BASİTÇE ANLATIRSAK
+  Kullanıcı bir iddiayı arşivdeki gibi kelimesi kelimesine yazmaz. Aynı
+  olayı başka sözcüklerle sorup İzan'ın doğru kaydı bulup bulamadığını
+  ölçüyoruz. Ayarı yaptığımız sorularla sınav sorularını ayırıyoruz ki
+  kendimizi kandırmayalım.
+
+NE GİRER? (girdi)
+  - cikti/arsiv.csv
+  - cikti/arsiv_vektorleri.npy
+  - veri/fctr.csv
+
+NE ÇIKAR? (çıktı)
+  - cikti/arsiv_degerlendirme.json
+  - cikti/sekiller/ek_arsiv_arama.png
+
+NASIL ÇALIŞTIRILIR?
+  python kod/14_arsiv_degerlendirme.py   (Colab defteri, adım 8)
+
+AYRINTILAR
+  Kullanici iddiayi hicbir zaman arsivdeki kelimelerle yazmaz. Gercekci bir
+  sinav icin SORGU olarak her iddianin uzman ozetindeki ilk cumleyi kullaniriz:
+  ayni olayi farkli kelimelerle anlatir. Iddiayi aynen tekrar eden ozet
+  cumleleri cikarilir (cok kolay olurdu).
+
+  UC ARAMA YONTEMI karsilastirilir:
+    - Anlam aramasi: cok dilli dil modelinin anlam vektorleri (kosinus)
+    - Karakter aramasi: 3-5 harflik parcalar (Turkcenin ekleri icin uygun; "Hatay'da"
+      ile "Hatay'daki" ortak parcalar tasir). Ozel isimleri yakalamada guclu.
+    - Karma arama: ikisinin agirlikli toplami. AGIRLIK ve ESIK, sorgularin rastgele
+      yarisinda (ayar kumesi) secilir; sonuclar DIGER YARIDA (sinav kumesi) raporlanir.
+      Boylece "kendi sinav sorulariyla calisan" bir yanilgiya dusmeyiz.
+  Arsivde ayni iddianin kopyalari olabilir (farkli kuruluslar ayni iddiayi dogrulamis).
+  Anlamca neredeyse ayni olan (kosinus >= 0,85) kopyayi bulmak DOGRU sayilir.
+  Iddia arsivde yokken ne olur? Hedef iddia ve kopyalari arsivden cikarilmis gibi
+  en iyi kalan eslesmeye bakilir: esigi gecerse bu bir YANLIS ESLESMEDIR.
 """
 import sys, os, re, json, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +53,9 @@ from sentence_transformers import SentenceTransformer
 from ortak import arama_metni, kelimeler, f1
 
 C = f"{KOK}/cikti"
+
+# ---------------- 1) Arşivi yükle ve sorguları hazırla ----------------
+# Sorgu: doğrulayıcı özetinin ilk cümlesi (aynı olayı farklı kelimelerle anlatır).
 arsiv = pd.read_csv(f"{C}/arsiv.csv"); V = np.load(f"{C}/arsiv_vektorleri.npy")
 f = pd.read_csv(f"{KOK}/veri/fctr.csv", sep="\t")
 sor, hed = [], []
@@ -36,14 +64,19 @@ for i, r in f.iterrows():
     if len(ilk) < 25 or f1(kelimeler(ilk), kelimeler(r["claim"])) > 0.8: continue
     sor.append(ilk); hed.append(i)                 # FCTR arsivin ilk 3238 satiri, ayni sirada
 hed = np.array(hed)
+
+# ---------------- 2) Benzerlikleri hesapla: anlam araması ve harf dizisi (karakter) araması ----------------
 model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 B_anlam = model.encode([arama_metni(s) for s in sor], batch_size=64, normalize_embeddings=True, show_progress_bar=False) @ V.T
 kv = TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), sublinear_tf=True, min_df=2)
 A = kv.fit_transform(arsiv["claim"].map(arama_metni))
 B_kar = (kv.transform([arama_metni(s) for s in sor]) @ A.T).toarray()
 kopya = (V[hed] @ V.T) >= 0.85                     # hedef ve kopyalari
+
+# Sorguları ikiye böl: AYAR yarısında ayar seçilir, SINAV yarısında sonuç raporlanır.
 ayar = np.random.default_rng(0).random(len(hed)) < 0.5; sinav = ~ayar
 
+# Doğru iddia ilk sırada mı, ilk beşte mi; iddia arşivde yokken yanlış eşleşme oluyor mu?
 def olc(B, maske, esik=None):
     Bm, km = B[maske], kopya[maske]
     en = Bm.argmax(1); dogru = km[np.arange(len(en)), en]
@@ -66,6 +99,7 @@ uygun = [(t, olc(B_karma, ayar, t)) for t in esikler]
 uygun = [(t, s) for t, s in uygun if s["yanlis_kabul"] <= 0.10]
 t_en = max(uygun, key=lambda x: x[1]["dogru_kabul"] - x[1]["yanlis_kabul"])[0]
 
+# ---------------- 3) Sonuçları SINAV yarısında ölç ----------------
 sonuc = {"sorgu_sayisi": int(len(hed)), "sinav_n": int(sinav.sum()), "secilen_agirlik": float(w_en), "secilen_esik": float(t_en),
          "ayar_kumesi_agirlik_taramasi": {str(k): round(100 * v, 1) for k, v in ayar_sonuc.items()}, "sinav": {}}
 for ad, B in [("anlam", B_anlam), ("karakter", B_kar), ("karma", B_karma)]:
@@ -87,6 +121,7 @@ sonuc["ortalama_sure_sn"] = round((time.time() - bas) / 50, 3)
 print("Ortalama kontrol suresi (CPU):", sonuc["ortalama_sure_sn"], "sn")
 json.dump(sonuc, open(f"{C}/arsiv_degerlendirme.json", "w"), ensure_ascii=False, indent=2)
 
+# ---------------- 4) Şekil 13 ----------------
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines.top": False, "axes.spines.right": False})
 fig, axes = plt.subplots(1, 2, figsize=(10, 3.7))
 ad_tr = {"anlam": "Anlam\naraması", "karakter": "Karakter\naraması", "karma": "Karma arama\n(İzan)"}

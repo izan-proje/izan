@@ -1,19 +1,41 @@
 """
-05_gerekce_degerlendirme.py  -  DENEY 2: Gerekce uzmanla ortusuyor mu?
-=======================================================================
-SORU: Model iddiayi kanit metniyle birlikte okudugunda, kararini en cok
-dayandirdigi kanit cumlesi, uzman dogrulayicinin yazdigi gerekce
-ozetiyle ne kadar ortusuyor?
+05_gerekce_degerlendirme.py  —  DENEY 2a: STANDART AÇIKLAMA UZMANA BENZİYOR MU?
+==============================================================================
 
-ADIMLAR:
- 1) Iddia + kanit metnini birlikte okuyan model egitilir (TF-IDF + LR).
- 2) Her test ornegi icin kanit metni cumlelere bolunur. Dogrusal modelde
-    bir cumlenin karara katkisi = sinif agirliklari x cumlenin kelime
-    vektoru. En yuksek katkili cumle "modelin gerekcesi" olarak secilir.
- 3) Secilen cumle ile uzman ozeti arasindaki benzerlik olculur
-    (kelime ortusmesi F1). Karsilastirma icin uc temel cizgi:
-    ilk cumle, son cumle, rastgele cumle. Ust sinir: ozete en benzeyen
-    cumle (kehanet / oracle).
+AMAÇ (bu dosya ne işe yarar?)
+  İddia + kanıt okuyan bir model kurar; standart açıklama yönteminin (kelime
+  ağırlıkları) seçtiği gerekçe cümlesini doğrulayıcının özetiyle
+  karşılaştırır.
+
+BASİTÇE ANLATIRSAK
+  Bir yapay zekâ "yanlış" dediğinde, gösterdiği cümle gerçekten nedenini
+  anlatıyor mu? Bunu, işin uzmanı olan doğrulayıcının yazdığı özetle
+  karşılaştırarak puanlıyoruz.
+
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+
+NE ÇIKAR? (çıktı)
+  - cikti/deney2_sonuc.json
+
+NASIL ÇALIŞTIRILIR?
+  python kod/05_gerekce_degerlendirme.py   (Colab defteri, adım 6)
+
+AYRINTILAR
+  SORU: Model iddiayi kanit metniyle birlikte okudugunda, kararini en cok
+  dayandirdigi kanit cumlesi, uzman dogrulayicinin yazdigi gerekce
+  ozetiyle ne kadar ortusuyor?
+
+  ADIMLAR:
+   1) Iddia + kanit metnini birlikte okuyan model egitilir (TF-IDF + LR).
+   2) Her test ornegi icin kanit metni cumlelere bolunur. Dogrusal modelde
+      bir cumlenin karara katkisi = sinif agirliklari x cumlenin kelime
+      vektoru. En yuksek katkili cumle "modelin gerekcesi" olarak secilir.
+   3) Secilen cumle ile uzman ozeti arasindaki benzerlik olculur
+      (kelime ortusmesi F1). Karsilastirma icin uc temel cizgi:
+      ilk cumle, son cumle, rastgele cumle. Ust sinir: ozete en benzeyen
+      cumle (kehanet / oracle).
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,9 +52,11 @@ random.seed(42)
 
 
 
+# Seçilen cümlenin doğrulayıcı özetine kelime olarak ne kadar benzediği (0-1).
 def ortusme_f1(a, b):
     return f1(kelimeler(a), kelimeler(b))
 
+# ---------------- 1) İddia + kanıt okuyan modeli eğit ----------------
 egitim = pd.read_csv(f"{KOK}/veri/egitim.csv")
 test = pd.read_csv(f"{KOK}/veri/test.csv")
 egitim["girdi"] = egitim["claim"] + " " + egitim["evidence"].astype(str)
@@ -48,6 +72,9 @@ mf1 = f1_score(test["kategori"], tahmin, average="macro")
 print(f"Iddia + kanit modeli Macro F1: {mf1:.3f}")
 print(classification_report(test["kategori"], tahmin, digits=3))
 
+# ---------------- 2) Her kanıt metni için gerekçe cümlelerini seç ve puanla ----------------
+# Standart yöntem: modelin tahmin ettiği sınıfa en çok katkı yapan cümle.
+# Karşılaştırma: ilk cümle, son cümle, rastgele cümle ve ulaşılabilecek en iyi cümle (üst sınır).
 siniflar = list(model.classes_)
 sonuc = {"secilen": [], "ilk": [], "son": [], "rastgele": [], "oracle": []}
 ornek_gosterim = []
@@ -66,6 +93,7 @@ for i, row in test.reset_index(drop=True).iterrows():
     if len(ornek_gosterim) < 3 and row["kategori"] == "Yanlış":
         ornek_gosterim.append({"iddia": row["claim"], "secilen_gerekce": secilen, "uzman_ozeti": str(ozet)[:300]})
 
+# ---------------- 3) Ortalamaları hesapla ----------------
 n = len(sonuc["secilen"])
 ozet_tablo = {k: round(float(np.mean(v)), 3) for k, v in sonuc.items()}
 # Secilen cumle rastgele cumleden kac ornekte daha iyi?
@@ -82,6 +110,7 @@ print(f"Wilcoxon isaretli siralar testi p-degeri (secilen vs rastgele): {p:.2e}"
 for o in ornek_gosterim[:2]:
     print("\n---", json.dumps(o, ensure_ascii=False, indent=1))
 
+# ---------------- 4) Sonuçları kaydet ----------------
 json.dump({"iddia_kanit_macro_f1": round(mf1, 3), "n": n, "ortusme": ozet_tablo,
            "rastgeleden_iyi_orani": round(100 * kazanma, 1), "wilcoxon_p": float(p),
            "ornekler": ornek_gosterim},

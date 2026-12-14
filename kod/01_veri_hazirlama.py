@@ -1,15 +1,37 @@
 """
-01_veri_hazirlama.py
-=====================
-AMAC: FCTR (Turkce Fact-Checking) veri setini okuyup, TUBITAK projesi icin
-      kullanilabilir, temiz ve dengeli bir egitim/test seti haline getirmek.
+01_veri_hazirlama.py  —  VERİYİ TEMİZLE VE BÖL
+==============================================
 
-OGRETMEN NOTU: Bu script'i ogrencilere adim adim anlatirken su sirayi izleyin:
-  1) Ham veriyi oku ve goster (df.head(), df['label'].value_counts())
-  2) Neden 8 sinifi 3 sinifa indirgiyoruz? (azinlik siniflarla model guvenilir
-     ogrenemez - "az ornekli sinif" problemi, sinifta canli ornekle anlatilabilir)
-  3) Egitim/test ayirirken neden 'stratify' kullaniyoruz? (her iki kumede de
-     sinif oranlarini korumak icin - rastgele bolme dengesizligi bozabilir)
+AMAÇ (bu dosya ne işe yarar?)
+  Ham veriyi temizler, 8 etiketi 3 sınıfa (Yanlış, Doğru, Belirsiz/Karışık)
+  indirger ve veriyi %80 eğitim, %20 test olarak bir kez böler.
+
+BASİTÇE ANLATIRSAK
+  Bir öğretmen sınav hazırlarken soruların bir kısmını ders için, bir
+  kısmını sınav için ayırır ve sınav sorularını derste göstermez. Biz de
+  verinin %20'sini "sınav" (test) için kilitliyoruz; model onları eğitimde
+  hiç görmez.
+
+NE GİRER? (girdi)
+  - veri/fctr.csv
+
+NE ÇIKAR? (çıktı)
+  - veri/egitim.csv (2590 iddia)
+  - veri/test.csv (648 iddia)
+
+NASIL ÇALIŞTIRILIR?
+  python kod/01_veri_hazirlama.py   (Colab defteri, adım 3)
+
+AYRINTILAR
+  AMAC: FCTR (Turkce Fact-Checking) veri setini okuyup, TUBITAK projesi icin
+        kullanilabilir, temiz ve dengeli bir egitim/test seti haline getirmek.
+
+  OGRETMEN NOTU: Bu script'i ogrencilere adim adim anlatirken su sirayi izleyin:
+    1) Ham veriyi oku ve goster (df.head(), df['label'].value_counts())
+    2) Neden 8 sinifi 3 sinifa indirgiyoruz? (azinlik siniflarla model guvenilir
+       ogrenemez - "az ornekli sinif" problemi, sinifta canli ornekle anlatilabilir)
+    3) Egitim/test ayirirken neden 'stratify' kullaniyoruz? (her iki kumede de
+       sinif oranlarini korumak icin - rastgele bolme dengesizligi bozabilir)
 """
 
 import os

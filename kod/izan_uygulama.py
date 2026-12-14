@@ -1,16 +1,37 @@
 """
-izan_uygulama.py  -  IZAN WEB UYGULAMASI (urun)
-================================================
-Colab'da calistirinca paylasilabilir bir web adresi verir.
-Girdi turleri:
-  - Metin: iddiayi yazin ya da gonderiyi yapistirin (Izan cumle cumle arar)
-  - Fotograf: gorseldeki yazi Turkce metin tanima (OCR) ile okunur; ayrica
-    fotograf bilgisi (EXIF) ve tersine gorsel arama baglantilari gosterilir
-  - Video/ses: konusma Whisper ile yaziya dokulur; videodan anahtar kareler
-    cikarilir ve her kare icin tersine gorsel arama baglantilari verilir
-  - "Internette ara" secenegi (deneysel): arsivde yoksa internette kanit arar
-Izan, gorselin ya da videonun KENDISININ sahte/eski/yapay zeka uretimi olup
-olmadigina karar vermez; kullaniciyi bunu kontrol edebilecegi araclara goturur.
+izan_uygulama.py  —  İZAN WEB UYGULAMASI
+========================================
+
+AMAÇ (bu dosya ne işe yarar?)
+  İzan'ı tarayıcıda açılan bir uygulama olarak başlatır: iddia, haber metni,
+  fotoğraf ve video kabul eder; fotoğraftaki yazıyı ve videodaki konuşmayı
+  okur; sonucu gerekçesiyle gösterir.
+
+BASİTÇE ANLATIRSAK
+  İzan'ın vitrini. Kullanıcının gördüğü ekran burası; arka plandaki bütün
+  işi izan_cekirdek.py yapar.
+
+NE GİRER? (girdi)
+  - Kullanıcının girdileri (metin, fotoğraf, video)
+  - cikti/ altındaki modeller ve arşiv
+
+NE ÇIKAR? (çıktı)
+  - Paylaşılabilir bir web adresi (...gradio.live)
+
+NASIL ÇALIŞTIRILIR?
+  python kod/izan_uygulama.py   (Colab defteri, adım 13)
+
+AYRINTILAR
+  Colab'da calistirinca paylasilabilir bir web adresi verir.
+  Girdi turleri:
+    - Metin: iddiayi yazin ya da gonderiyi yapistirin (Izan cumle cumle arar)
+    - Fotograf: gorseldeki yazi Turkce metin tanima (OCR) ile okunur; ayrica
+      fotograf bilgisi (EXIF) ve tersine gorsel arama baglantilari gosterilir
+    - Video/ses: konusma Whisper ile yaziya dokulur; videodan anahtar kareler
+      cikarilir ve her kare icin tersine gorsel arama baglantilari verilir
+    - "Internette ara" secenegi (deneysel): arsivde yoksa internette kanit arar
+  Izan, gorselin ya da videonun KENDISININ sahte/eski/yapay zeka uretimi olup
+  olmadigina karar vermez; kullaniciyi bunu kontrol edebilecegi araclara goturur.
 """
 import os, sys, html
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -19,10 +40,13 @@ from izan_cekirdek import Izan, IzanGorsel, html_olustur, gorsel_html
 from izan_web import anahtar_kareler, tersine_arama_baglantilari, fotograf_bilgisi
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# ---------------- 1) İzan'ı ve görsel kontrolü bir kez yükle ----------------
 izan = Izan(f"{KOK}/cikti")
 izan_gorsel = IzanGorsel(f"{KOK}/cikti")   # gorsel arsiv Colab'da 15_gorsel_arsiv.py ile olusturulur
 _whisper = None
 
+# ---------------- 2) Fotoğraf ve videodan metin çıkaran yardımcılar ----------------
 def gorselden_yazi(yol):
     import pytesseract
     from PIL import Image
@@ -60,6 +84,7 @@ def baglanti_html(yollar, istek):
     return ("<p style='font-size:13px;color:#555'><b>Tersine görsel arama</b> — görüntü daha önce başka bir olay için "
             "yayımlanmış mı? Tıklayın ve ilk yayım tarihine bakın:</p><ul style='font-size:13px'>" + "".join(satirlar) + "</ul>")
 
+# ---------------- 3) Kullanıcı "Kontrol et"e basınca çalışan ana fonksiyon ----------------
 def calistir(iddia, haber_metni, gorsel, video, web, istek: gr.Request = None):
     notlar, kareler, gorsel_bilgi = [], [], ""
     iddia = (iddia or "").strip()
@@ -87,6 +112,7 @@ def calistir(iddia, haber_metni, gorsel, video, web, istek: gr.Request = None):
         gorsel_sonuc += gorsel_html(izan_gorsel.kontrol(k, iddia), f"Videonun {n}. karesi")
     return gorsel_sonuc + html_olustur(sonuc) + gorsel_bilgi, "\n".join(notlar), kareler
 
+# ---------------- 4) Ekran tasarımı (kutular, düğmeler, örnekler) ----------------
 with gr.Blocks(title="İzan") as uygulama:
     gr.Markdown("## İzan — gerekçesini gösteren yanlış bilgi kontrolü\n"
                 "İzan önce daha önce doğrulanmış iddialardan oluşan arşivinde arar. "
@@ -106,6 +132,7 @@ with gr.Blocks(title="İzan") as uygulama:
             galeri = gr.Gallery(label="Videodan çıkarılan anahtar kareler", columns=3, height="auto")
     dugme.click(calistir, [iddia, metin, gorsel, video, web], [cikti, okunan, galeri])
 
+# ---------------- 5) Uygulamayı başlat ve paylaşılabilir adres al ----------------
 if __name__ == "__main__":
     import tempfile
     # Colab'da paylasilabilir adres icin share=True; kendi bilgisayarinizda IZAN_PAYLAS=0 yapabilirsiniz

@@ -1,38 +1,62 @@
 """
-izan_web.py  -  IZAN'IN INTERNET VE GORSEL ARACLARI (deneysel)
-==============================================================
-Bu dosyadaki ozellikler internet baglantisi ister (Colab'da calisir).
+izan_web.py  —  İNTERNET VE GÖRSEL ARAÇLARI (deneysel)
+======================================================
 
-1) INTERNETTEN KANIT ARAMA: Iddia arsivde yoksa Izan internette kanit arar.
-   Once dogrulama kuruluslarinin sitelerinde, sonra genel aramada arar.
-   Buldugu her sayfanin KAYNAK TURUNU belirler:
-     - Dogrulama kurulusu (ör. teyit.org, dogrulukpayi.com, dogrula.org)
-     - Resmi kurum (.gov.tr, .gov, uluslararasi kuruluslar)
-     - Universite (.edu.tr, .edu)
-     - Ansiklopedi (Vikipedi)
-     - Dogrulanmamis kaynak (digerleri) -> kullanici UYARILIR
-   Guvenilir kaynak varsa ona oncelik verilir. Sayfanin ana metni cikarilir ve
-   Izan'in karar modeli ile gerekce secicisine verilir. Kaynak baglantisi
-   her zaman gosterilir: karar kullanicinin kontrolundedir.
+AMAÇ (bu dosya ne işe yarar?)
+  Arşivde bulunamayan iddialar için internette kanıt arar ve kaynağı türüne
+  göre etiketler; videodan anahtar kareler çıkarır; tersine görsel arama
+  bağlantıları üretir; fotoğraf bilgisini (EXIF) okur.
 
-2) VIDEODAN ANAHTAR KARELER: Profesyonel dogrulayicilarin yaptigi gibi,
-   videodaki sahne degisimlerinden onemli kareler cikarilir.
+BASİTÇE ANLATIRSAK
+  Arşivde cevap yoksa İzan kütüphaneden çıkıp internete bakar ama bulduğu
+  kaynağın güvenilir olup olmadığını da söyler: doğrulama kuruluşu mu, resmî
+  kurum mu, yoksa doğrulanmamış bir site mi?
 
-3) TERSINE GORSEL ARAMA BAGLANTILARI: Her fotograf/kare icin Google Lens,
-   Yandex, Bing ve TinEye'da tek tikla arama. Kullanici goruntunun ilk ne
-   zaman, nerede yayimlandigini gorur ("eski goruntu yeni diye paylasilmis mi?").
-   Izan goruntunun sahte olup olmadigina KENDISI karar vermez.
+NE GİRER? (girdi)
+  - Kullanıcının iddiası, fotoğrafı veya videosu
+  - İnternet
 
-4) FOTOGRAF BILGISI (EXIF): Dosyada cekim tarihi / konum bilgisi varsa gosterilir.
-   Sosyal medya bu bilgiyi cogu zaman siler; o durumda "bilgi yok" denir.
+NE ÇIKAR? (çıktı)
+  - Kaynak listesi, kareler ve bağlantılar (dosya üretmez)
+
+NASIL ÇALIŞTIRILIR?
+  Tek başına çalıştırılmaz; izan_cekirdek.py ve izan_uygulama.py kullanır.
+
+AYRINTILAR
+  Bu dosyadaki ozellikler internet baglantisi ister (Colab'da calisir).
+
+  1) INTERNETTEN KANIT ARAMA: Iddia arsivde yoksa Izan internette kanit arar.
+     Once dogrulama kuruluslarinin sitelerinde, sonra genel aramada arar.
+     Buldugu her sayfanin KAYNAK TURUNU belirler:
+       - Dogrulama kurulusu (ör. teyit.org, dogrulukpayi.com, dogrula.org)
+       - Resmi kurum (.gov.tr, .gov, uluslararasi kuruluslar)
+       - Universite (.edu.tr, .edu)
+       - Ansiklopedi (Vikipedi)
+       - Dogrulanmamis kaynak (digerleri) -> kullanici UYARILIR
+     Guvenilir kaynak varsa ona oncelik verilir. Sayfanin ana metni cikarilir ve
+     Izan'in karar modeli ile gerekce secicisine verilir. Kaynak baglantisi
+     her zaman gosterilir: karar kullanicinin kontrolundedir.
+
+  2) VIDEODAN ANAHTAR KARELER: Profesyonel dogrulayicilarin yaptigi gibi,
+     videodaki sahne degisimlerinden onemli kareler cikarilir.
+
+  3) TERSINE GORSEL ARAMA BAGLANTILARI: Her fotograf/kare icin Google Lens,
+     Yandex, Bing ve TinEye'da tek tikla arama. Kullanici goruntunun ilk ne
+     zaman, nerede yayimlandigini gorur ("eski goruntu yeni diye paylasilmis mi?").
+     Izan goruntunun sahte olup olmadigina KENDISI karar vermez.
+
+  4) FOTOGRAF BILGISI (EXIF): Dosyada cekim tarihi / konum bilgisi varsa gosterilir.
+     Sosyal medya bu bilgiyi cogu zaman siler; o durumda "bilgi yok" denir.
 """
 import os, re, glob, subprocess, tempfile
 from urllib.parse import urlparse, quote
 
+# Kaynak türünü belirlemek için bilinen güvenilir site listeleri.
 DOGRULAMA = ["teyit.org", "dogrulukpayi.com", "dogrula.org", "aa.com.tr/tr/teyithatti", "malumatfurus.org"]
 ULUSLARARASI = ["who.int", "un.org", "unicef.org", "europa.eu", "nasa.gov", "usgs.gov"]
 
 
+# Bir bağlantının türünü söyler: doğrulama kuruluşu, resmî kurum, üniversite, ansiklopedi ya da doğrulanmamış kaynak.
 def kaynak_turu(url):
     """Bir web sayfasinin kaynak turunu ve guvenilirlik onceligini dondurur (dusuk sayi = once)."""
     u = url.lower(); alan = urlparse(u).netloc.replace("www.", "")
@@ -47,6 +71,7 @@ def kaynak_turu(url):
     return "Doğrulanmamış kaynak", 9
 
 
+# Arşivde olmayan bir iddia için internette kanıt arar (deneysel).
 def web_kanit_ara(iddia, en_fazla=8):
     """
     Iddia icin internette kanit sayfalari arar. Her sonuc:
@@ -90,6 +115,7 @@ def web_kanit_ara(iddia, en_fazla=8):
     return sonuc
 
 
+# Videodan birkaç anahtar kare çıkarır (tersine görsel arama için).
 def anahtar_kareler(video_yolu, en_fazla=6):
     """ffmpeg ile videodaki sahne degisimlerinden anahtar kareler cikarir; yoksa esit aralikla alir."""
     klasor = tempfile.mkdtemp(prefix="izan_kare_")
@@ -104,6 +130,7 @@ def anahtar_kareler(video_yolu, en_fazla=6):
     return kareler
 
 
+# Görsel için Google, Yandex, Bing ve TinEye tersine arama bağlantıları üretir.
 def tersine_arama_baglantilari(herkese_acik_url):
     """Gorselin herkese acik adresi verilirse tersine gorsel arama baglantilarini dondurur."""
     u = quote(herkese_acik_url, safe="")
@@ -115,6 +142,7 @@ def tersine_arama_baglantilari(herkese_acik_url):
     }
 
 
+# Fotoğrafın içindeki çekim bilgisini (EXIF: tarih, cihaz, konum) okur.
 def fotograf_bilgisi(yol):
     """EXIF icindeki cekim tarihi, cihaz ve konum bilgisinin olup olmadigini okur."""
     try:

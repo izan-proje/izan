@@ -1,15 +1,38 @@
 """
-08_arsiv_olustur.py  -  IZAN'IN ARSIVI
-======================================
-Izan internette dolasmaz; elindeki ARSIVDE arar. Arsiv iki kaynaktan olusur:
-  1) FCTR: 3 dogrulama kurulusunun 2016-2023 arasi dogruladigi 3238 iddia
-  2) Resmi dezenformasyon bultenleri: daha guncel, hepsi "yanlis" olarak
-     dogrulanmis iddialar (cok bozuk/birlesmis kayitlar disarida birakilir)
+08_arsiv_olustur.py  —  İZAN'IN ARŞİVİNİ OLUŞTUR
+================================================
 
-ANLAM TABANLI ARAMA: "Hatay'da baraj patladi" ile "Hatay'daki barajin
-coktugu iddiasi" ayni seyi anlatir ama kelimeleri farklidir. Bu yuzden
-her iddiayi cok dilli bir dil modeliyle 384 sayilik bir "anlam vektorune"
-ceviriyoruz. Anlamca yakin cumlelerin vektorleri de birbirine yakin olur.
+AMAÇ (bu dosya ne işe yarar?)
+  FCTR'deki 3238 iddia ile resmî bültenlerden ayıklanan 1124 iddiayı
+  birleştirip 4362 iddialık arşivi kurar ve her iddianın anlam vektörünü
+  hesaplar.
+
+BASİTÇE ANLATIRSAK
+  Kütüphane kataloğu gibi: daha önce doğrulanmış iddiaları bir rafa dizip
+  her birine "anlam etiketi" yapıştırıyoruz ki yeni gelen iddiaya en çok
+  benzeyenini hızla bulabilelim.
+
+NE GİRER? (girdi)
+  - veri/fctr.csv
+  - İnternet: resmî bültenler (Hugging Face)
+
+NE ÇIKAR? (çıktı)
+  - cikti/arsiv.csv
+  - cikti/arsiv_vektorleri.npy
+
+NASIL ÇALIŞTIRILIR?
+  python kod/08_arsiv_olustur.py   (Colab defteri, adım 8)
+
+AYRINTILAR
+  Izan internette dolasmaz; elindeki ARSIVDE arar. Arsiv iki kaynaktan olusur:
+    1) FCTR: 3 dogrulama kurulusunun 2016-2023 arasi dogruladigi 3238 iddia
+    2) Resmi dezenformasyon bultenleri: daha guncel, hepsi "yanlis" olarak
+       dogrulanmis iddialar (cok bozuk/birlesmis kayitlar disarida birakilir)
+
+  ANLAM TABANLI ARAMA: "Hatay'da baraj patladi" ile "Hatay'daki barajin
+  coktugu iddiasi" ayni seyi anlatir ama kelimeleri farklidir. Bu yuzden
+  her iddiayi cok dilli bir dil modeliyle 384 sayilik bir "anlam vektorune"
+  ceviriyoruz. Anlamca yakin cumlelerin vektorleri de birbirine yakin olur.
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,11 +43,13 @@ from sentence_transformers import SentenceTransformer
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # proje ana klasoru (kod/ klasorunun bir ustu)
 
+# ---------------- 1) FCTR iddialarını arşive hazırla ----------------
 f = pd.read_csv(f"{KOK}/veri/fctr.csv", sep="\t")
 harita = {"yanlış": "Yanlış", "çoğunlukla yanlış": "Yanlış", "doğru": "Doğru", "çoğunlukla doğru": "Doğru"}
 f = pd.DataFrame({"claim": f["claim"], "evidence": f["evidence"].astype(str), "etiket": f["label"].map(harita).fillna("Belirsiz/Karışık"),
                   "tarih": f["date"], "kaynak": "FCTR"})
 
+# ---------------- 2) Resmî bültenleri indir ve iddia başlıklarını ayıkla ----------------
 p = hf_hub_download("iletisim/dezenformasyon-bultenleri", "data/train-00000-of-00001.parquet", repo_type="dataset")
 d = pd.read_parquet(p)
 temizle = lambda s: " ".join(str(s).replace("˿", " ").split())
@@ -48,6 +73,8 @@ for _, r in d.iterrows():
                      "tarih": f"Bülten {r['bulletin_number']}"})
 d = pd.DataFrame(satirlar).drop_duplicates(subset="claim")
 d = d[d["evidence"].str.len() > 80]
+
+# ---------------- 3) İki kaynağı birleştir, anlam vektörlerini hesapla ve kaydet ----------------
 arsiv = pd.concat([f, d], ignore_index=True)
 model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
 from ortak import arama_metni

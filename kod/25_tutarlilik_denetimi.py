@@ -1,19 +1,45 @@
 """
-25_tutarlilik_denetimi.py  -  KARAR-GEREKCE TUTARLILIK DENETIMI
-================================================================
-Yeni fikir: Izan iki ayri yoldan karar verir.
-  (1) Tam karar modeli: iddia + kanit metninin TAMAMI
-  (2) Gerekce modeli:   iddia + YALNIZCA Izan'in sectigi gerekce cumlesi (17. dosya)
-Iki yol ayni karari veriyorsa karar gerekceyle TUTARLIDIR. Farkli karar
-veriyorsa Izan kullaniciya "Bu kararin gosterdigim gerekceyle desteklendiginden
-emin degilim, kaynagi kendiniz okuyun" uyarisi gosterir.
+25_tutarlilik_denetimi.py  —  KARAR–GEREKÇE TUTARLILIK DENETİMİ (projenin yeni katkısı)
+==============================================================================
 
-Sorular:
-  S1) Uyari verilen kayitlarda karar gercekten daha mi sik yanlis? (uyari anlamli mi?)
-  S2) Uyari verilmeyen kayitlarda yanlis alarm ve basari nasil?
-  S3) Birisi ya da bir hata Izan'in etiketini TERS cevirirse (anketteki gibi),
-      gerekce modeli bu celiskiyi ne siklikla yakalar?
-Esik: tam model icin 24. dosyada secilen esik (yanlis alarm <= %30) kullanilir.
+AMAÇ (bu dosya ne işe yarar?)
+  İzan'ın kararını, yalnızca gerekçe cümlesine bakan ikinci modelin
+  kararıyla karşılaştırır. İkisi farklıysa kullanıcı uyarılır. Uyarı verilen
+  kararların gerçekten daha sık yanlış olup olmadığını ölçer.
+
+BASİTÇE ANLATIRSAK
+  Bir öğrenci "cevap A" deyip gerekçesinde B'yi anlatıyorsa, öğretmen hemen
+  "burada bir tutarsızlık var" der. İzan da kendi cevabını kendi
+  gerekçesiyle kontrol eder; uyuşmazsa "bana körü körüne güvenme" der.
+
+NE GİRER? (girdi)
+  - veri/test.csv
+  - cikti/karar_modeli.joblib
+  - cikti/gerekceli_karar_modeli.joblib
+  - cikti/esik_analizi.json
+  - cikti/anket_maddeleri.json
+  - cikti/arsiv.csv
+
+NE ÇIKAR? (çıktı)
+  - cikti/tutarlilik_denetimi.json
+
+NASIL ÇALIŞTIRILIR?
+  python kod/25_tutarlilik_denetimi.py   (Colab defteri, adım 9b)
+
+AYRINTILAR
+  Yeni fikir: Izan iki ayri yoldan karar verir.
+    (1) Tam karar modeli: iddia + kanit metninin TAMAMI
+    (2) Gerekce modeli:   iddia + YALNIZCA Izan'in sectigi gerekce cumlesi (17. dosya)
+  Iki yol ayni karari veriyorsa karar gerekceyle TUTARLIDIR. Farkli karar
+  veriyorsa Izan kullaniciya "Bu kararin gosterdigim gerekceyle desteklendiginden
+  emin degilim, kaynagi kendiniz okuyun" uyarisi gosterir.
+
+  Sorular:
+    S1) Uyari verilen kayitlarda karar gercekten daha mi sik yanlis? (uyari anlamli mi?)
+    S2) Uyari verilmeyen kayitlarda yanlis alarm ve basari nasil?
+    S3) Birisi ya da bir hata Izan'in etiketini TERS cevirirse (anketteki gibi),
+        gerekce modeli bu celiskiyi ne siklikla yakalar?
+  Esik: tam model icin 24. dosyada secilen esik (yanlis alarm <= %30) kullanilir.
 """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +48,7 @@ import numpy as np, pandas as pd, joblib
 from sklearn.metrics import f1_score
 from izan_cekirdek import Izan
 
+# ---------------- 1) Modelleri ve eşiği yükle ----------------
 C = f"{KOK}/cikti"; iz = Izan(C)
 test = pd.read_csv(f"{KOK}/veri/test.csv")
 km = joblib.load(f"{C}/karar_modeli.joblib"); gm = joblib.load(f"{C}/gerekceli_karar_modeli.joblib")
@@ -30,12 +57,16 @@ S = list(km["model"].classes_); iY = S.index("Yanlış")
 def karar(P):
     d = P.copy(); d[:, iY] = -1
     return np.where(P[:, iY] >= esik, "Yanlış", np.array(S)[d.argmax(1)])
+
+# ---------------- 2) İki karar: tam kanıtı okuyan model ve yalnızca gerekçe cümlesine bakan model ----------------
 tam = karar(km["model"].predict_proba(km["vek"].transform(test["claim"] + " " + test["evidence"].astype(str))))
 gerekceli_metin = []
 for _, r in test.iterrows():
     cs, g = iz.gerekce_sec(r["claim"], r["evidence"]); gerekceli_metin.append(r["claim"] + " " + (cs[g] if g is not None else ""))
 Pg = gm["model"].predict_proba(gm["vek"].transform(gerekceli_metin)); Sg = list(gm["model"].classes_)
 ger = np.array(Sg)[Pg.argmax(1)]
+
+# ---------------- 3) Kararlar uyuşuyor mu? Uyuşan ve uyuşmayan kayıtlarda doğruluk ----------------
 y = test["kategori"].values
 tutarli = tam == ger
 def ozet(maske):
@@ -45,6 +76,8 @@ def ozet(maske):
 sonuc = {"esik": esik, "tutarli_oran_%": round(100 * float(tutarli.mean()), 1),
          "S1_S2": {"tum": ozet(np.ones(len(y), bool)), "tutarli_uyarisiz": ozet(tutarli), "tutarsiz_uyarili": ozet(~tutarli)},
          "uyarili_kayitlarda_hata_kati": None}
+
+# Uyarı verilen kayıtlarda hata, uyarı verilmeyenlere göre kaç kat sık?
 h_t = 1 - np.mean(tam[tutarli] == y[tutarli]); h_u = 1 - np.mean(tam[~tutarli] == y[~tutarli])
 sonuc["uyarili_kayitlarda_hata_kati"] = round(float(h_u / h_t), 2)
 # S3: etiket ters cevrildiginde (Yanlis <-> Dogru) gerekce modeli celiskiyi yakalar mi?
@@ -54,7 +87,10 @@ cevrik = np.array([ters[t] for t in tam[maske]])
 sonuc["S3_ters_etiket_yakalama_%"] = round(100 * float(np.mean(cevrik != ger[maske])), 1)
 sonuc["S3_n"] = int(maske.sum())
 # Anketteki uc manipule madde icin gercek ornek
-M = json.load(open(f"{C}/anket_maddeleri.json")); a = pd.read_csv(f"{C}/arsiv.csv")
+
+# ---------------- 4) Anketteki bilerek ters gösterilen 3 madde denetimde yakalanıyor mu? ----------------
+M = json.load(open(f"{C}/anket_maddeleri.json")) if os.path.exists(f"{C}/anket_maddeleri.json") else []   # anket dosyası yoksa bu adım atlanır
+a = pd.read_csv(f"{C}/arsiv.csv")
 ornek = []
 for m in M:
     if not m["manipule"]: continue

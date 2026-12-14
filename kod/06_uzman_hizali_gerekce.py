@@ -1,19 +1,44 @@
 """
-06_uzman_hizali_gerekce.py  -  IZAN'IN GEREKCE YONTEMI
-=======================================================
-DENEY 2'nin bulgusu: standart aciklama yontemi (modelin kelime
-agirliklari) kanit metninden icerigi bos cumleler seciyor; secimi
-rastgele cumleden daha iyi degil.
+06_uzman_hizali_gerekce.py  —  İZAN'IN GEREKÇE SEÇİCİSİ (DENEY 2b)
+==================================================================
 
-IZAN'IN YONTEMI: Gerekceyi, uzmanlarin gerekce yazma bicimini ornek alarak
-secmek. Egitim setinde her kanit metninin hangi cumlesinin uzman ozetine
-en cok benzedigini biliyoruz. Bir "gerekce secici" model, bir cumlenin
-gerekce olup olmayacagini bu orneklerden ogrenir.
+AMAÇ (bu dosya ne işe yarar?)
+  Doğrulayıcı özetlerinden öğrenen gerekçe seçiciyi eğitir; standart XAI,
+  ilk, son ve rastgele cümle ile karşılaştırır. İzan'ın karar modelini de
+  kaydeder.
 
-DEGERLENDIRME OLCUTU (daha adil olan): Uzman ozetinde iddianin kendisini
-tekrar eden kelimeleri cikariyoruz; geriye "duzeltici bilgi" kaliyor
-(ör. "2021'de degistirildi", "Umman'daki sulama sistemi"). Iyi bir
-gerekce iddiayi tekrar etmemeli, bu duzeltici bilgiyi yakalamali.
+BASİTÇE ANLATIRSAK
+  Öğrenciye iyi cevap örnekleri göstererek "iyi gerekçe neye benzer" diye
+  öğretmek gibi. Eğitim verisinde, uzman özetine en çok benzeyen cümleyi
+  "iyi gerekçe" sayıp modele bunu buldurmayı öğretiyoruz.
+
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+  - cikti/deney2_sonuc.json
+
+NE ÇIKAR? (çıktı)
+  - cikti/deney2b_sonuc.json
+  - cikti/gerekce_secici.joblib
+  - cikti/karar_modeli.joblib (İzan karar modeli)
+
+NASIL ÇALIŞTIRILIR?
+  python kod/06_uzman_hizali_gerekce.py   (Colab defteri, adım 6)
+
+AYRINTILAR
+  DENEY 2'nin bulgusu: standart aciklama yontemi (modelin kelime
+  agirliklari) kanit metninden icerigi bos cumleler seciyor; secimi
+  rastgele cumleden daha iyi degil.
+
+  IZAN'IN YONTEMI: Gerekceyi, uzmanlarin gerekce yazma bicimini ornek alarak
+  secmek. Egitim setinde her kanit metninin hangi cumlesinin uzman ozetine
+  en cok benzedigini biliyoruz. Bir "gerekce secici" model, bir cumlenin
+  gerekce olup olmayacagini bu orneklerden ogrenir.
+
+  DEGERLENDIRME OLCUTU (daha adil olan): Uzman ozetinde iddianin kendisini
+  tekrar eden kelimeleri cikariyoruz; geriye "duzeltici bilgi" kaliyor
+  (ör. "2021'de degistirildi", "Umman'daki sulama sistemi"). Iyi bir
+  gerekce iddiayi tekrar etmemeli, bu duzeltici bilgiyi yakalamali.
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -30,6 +55,8 @@ random.seed(42)
 MAKS_CUMLE = 40
 
 
+# ---------------- 1) Her kanıt metnini cümlelerine ayır ve her cümleyi puanla ----------------
+# skor_duzeltici: cümlenin, doğrulayıcı özetindeki YENİ bilgiye (iddiayı tekrar etmeyen kısma) benzerliği.
 def belge_cumleleri(df):
     satirlar = []
     for bi, r in df.reset_index(drop=True).iterrows():
@@ -46,11 +73,14 @@ def belge_cumleleri(df):
                              "skor_ozet": f1(ck, ozet_k)})
     return pd.DataFrame(satirlar)
 
+# ---------------- 2) Eğitim verisinde "iyi gerekçe" etiketini oluştur ----------------
 egitim = pd.read_csv(f"{KOK}/veri/egitim.csv"); test = pd.read_csv(f"{KOK}/veri/test.csv")
 E, T = belge_cumleleri(egitim), belge_cumleleri(test)
 # Etiket: her belgede uzmanin duzeltici bilgisine en cok benzeyen cumle = 1
 E["etiket"] = (E.groupby("belge")["skor_duzeltici"].transform("max") == E["skor_duzeltici"]).astype(int)
 
+# ---------------- 3) Gerekçe seçiciyi eğit ----------------
+# Özellikler: cümlenin kelimeleri + metindeki yeri + ilk cümle mi + iddiaya benzerliği + uzunluğu.
 vek = TfidfVectorizer(max_features=20000, ngram_range=(1, 2), min_df=3, sublinear_tf=True, preprocessor=tr_kucuk)
 def ozellik(D, fit=False):
     X = vek.fit_transform(D["cumle"]) if fit else vek.transform(D["cumle"])
@@ -61,6 +91,7 @@ secici = LogisticRegression(max_iter=2000, class_weight="balanced", C=0.5, rando
 secici.fit(ozellik(E, fit=True), E["etiket"])
 T["olasilik"] = secici.predict_proba(ozellik(T))[:, 1]
 
+# ---------------- 4) İzan karar modelini eğit ve standart XAI gerekçesini hesapla ----------------
 # Deney 2'deki standart yontemi (kelime agirliklari) ayni olcutle tekrar hesapla
 d2 = json.load(open(f"{KOK}/cikti/deney2_sonuc.json"))
 tum_vek = TfidfVectorizer(max_features=20000, ngram_range=(1, 2), min_df=2, sublinear_tf=True, preprocessor=tr_kucuk)
@@ -75,6 +106,7 @@ sinif_idx = np.array([siniflar.index(karar[b]) for b in T["belge"]])
 tum_katki = Xc @ karar_modeli.coef_.T          # (cumle sayisi x sinif sayisi)
 T["agirlik_katkisi"] = tum_katki[np.arange(len(T)), sinif_idx]
 
+# ---------------- 5) Yöntemleri aynı ölçütle karşılaştır ----------------
 def degerlendir(olcut):
     s = {"izan": [], "standart_xai": [], "ilk": [], "son": [], "rastgele": [], "ust_sinir": []}
     for b, g in T.groupby("belge"):
@@ -101,6 +133,7 @@ for olcut in ["skor_duzeltici", "skor_ozet"]:
     print(f"  p (Izan vs rastgele)={p_izan_rast:.1e}  p (Izan vs standart XAI)={p_izan_std:.1e}  p (Izan vs ilk cumle)={p_izan_ilk:.1e}")
     print(f"  Izan'in standart XAI'den iyi oldugu belge orani: %{sonuc[olcut]['izan_standarttan_iyi_orani']}")
 
+# ---------------- 6) Örnekleri ve modelleri kaydet ----------------
 # Ornek: ayni belge icin iki yontemin secimi
 ornekler = []
 for b, g in list(T.groupby("belge"))[:60]:

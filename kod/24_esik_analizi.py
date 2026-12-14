@@ -1,21 +1,46 @@
 """
-24_esik_analizi.py  -  YANLIS ALARMI AZALTMAK: KARAR ESIGI DENEYI
-=================================================================
-Sorun: Izan karar modeli dogru iddialarin cogunu da "Yanlis" diye isaretliyor
-(yanlis alarm). Nedeni: verinin %86'si "Yanlis"; model "Yanlis" demeye egilimli.
+24_esik_analizi.py  —  YANLIŞ ALARMI AZALTAN KARAR EŞİĞİ
+========================================================
 
-Fikir: Model her iddia icin uc sinifin olasiligini verir. Normalde en yuksek
-olasilikli sinif secilir. Biz "Yanlis" demek icin daha yuksek bir guven
-isteyebiliriz:  P(Yanlis) >= esik  ise "Yanlis", degilse diger iki siniftan
-olasiligi yuksek olan secilir. Esik buyudukce yanlis alarm azalir ama bazi
-yanlis iddialar da kacirilir. Bu bir DENGE (trade-off) sorusudur.
+AMAÇ (bu dosya ne işe yarar?)
+  Modelin "yanlış" demesi için gereken en düşük güveni (eşiği) yalnızca
+  eğitim verisinde 5 katlı çapraz doğrulamayla seçer; sonra test ve
+  bültenlerde bir kez ölçer.
 
-Hile yapmamak icin esik TEST verisine bakilarak SECILMEZ: egitim verisinde
-5 katli capraz dogrulama ile "kati disi" olasiliklar hesaplanir, esik orada
-secilir, sonra test verisinde ve hic gorulmemis bultenlerde BIR KEZ olculur.
-Iki esik raporlanir:
-  - Makro F1'i en yuksek yapan esik
-  - Yanlis alarmi en fazla %30 tutup yanlis yakalamayi en yuksek yapan esik
+BASİTÇE ANLATIRSAK
+  Hakem, emin olmadan kırmızı kart göstermemeli. Modele "Yanlış demeden önce
+  yeterince emin ol" diyoruz. Ne kadar emin olması gerektiğini sınav
+  sorularına bakmadan, yalnızca alıştırma sorularıyla belirliyoruz.
+
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+  - cikti/karar_modeli.joblib
+  - İnternet: resmî bültenler
+
+NE ÇIKAR? (çıktı)
+  - cikti/esik_analizi.json
+  - cikti/sekiller/ek_esik.png
+
+NASIL ÇALIŞTIRILIR?
+  python kod/24_esik_analizi.py   (Colab defteri, adım 9b)
+
+AYRINTILAR
+  Sorun: Izan karar modeli dogru iddialarin cogunu da "Yanlis" diye isaretliyor
+  (yanlis alarm). Nedeni: verinin %86'si "Yanlis"; model "Yanlis" demeye egilimli.
+
+  Fikir: Model her iddia icin uc sinifin olasiligini verir. Normalde en yuksek
+  olasilikli sinif secilir. Biz "Yanlis" demek icin daha yuksek bir guven
+  isteyebiliriz:  P(Yanlis) >= esik  ise "Yanlis", degilse diger iki siniftan
+  olasiligi yuksek olan secilir. Esik buyudukce yanlis alarm azalir ama bazi
+  yanlis iddialar da kacirilir. Bu bir DENGE (trade-off) sorusudur.
+
+  Hile yapmamak icin esik TEST verisine bakilarak SECILMEZ: egitim verisinde
+  5 katli capraz dogrulama ile "kati disi" olasiliklar hesaplanir, esik orada
+  secilir, sonra test verisinde ve hic gorulmemis bultenlerde BIR KEZ olculur.
+  Iki esik raporlanir:
+    - Makro F1'i en yuksek yapan esik
+    - Yanlis alarmi en fazla %30 tutup yanlis yakalamayi en yuksek yapan esik
 """
 import sys, os, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,16 +51,20 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import f1_score
 
 C = f"{KOK}/cikti"
+
+# ---------------- 0) Veri ve İzan karar modeli ----------------
 egitim = pd.read_csv(f"{KOK}/veri/egitim.csv"); test = pd.read_csv(f"{KOK}/veri/test.csv")
 km = joblib.load(f"{C}/karar_modeli.joblib")
 metin = lambda d: d["claim"] + " " + d["evidence"].astype(str)
 siniflar = list(km["model"].classes_); iY = siniflar.index("Yanlış")
 
+# Eşikli karar: "Yanlış" olasılığı eşiği geçmezse diğer iki sınıftan biri seçilir.
 def karar(P, esik):
     """P(Yanlis) >= esik ise Yanlis; degilse diger iki siniftan olasiligi yuksek olan"""
     diger = P.copy(); diger[:, iY] = -1
     return np.where(P[:, iY] >= esik, "Yanlış", np.array(siniflar)[diger.argmax(1)])
 
+# Başarı (Makro F1), yanlış iddiaları yakalama ve yanlış alarm oranı.
 def olc(y, t):
     y = np.asarray(y); dogru = y == "Doğru"; yanlis = y == "Yanlış"
     return {"macroF1": round(float(f1_score(y, t, average="macro")), 3),

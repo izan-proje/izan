@@ -1,15 +1,38 @@
 """
-izan_cekirdek.py  -  IZAN'IN BEYNI
+izan_cekirdek.py  —  İZAN'IN BEYNİ
 ==================================
-Kullanici bir iddia yazar. Izan:
- 1) Arsivde (daha once dogrulanmis iddialar) en benzer iddiayi bulur.
- 2) Iddiayi o iddianin kanit metniyle birlikte okuyup karar verir
-    (Dogru / Yanlis / Belirsiz-Karisik).
- 3) Kanit metninden kararin gerekcesi olan cumleyi secer (uzmanlardan
-    ogrenilmis gerekce secici) ve isaretler.
-Arsivde benzer iddia yoksa tahmin UYDURMAZ, bunu soyler.
-Kullanici kendi buldugu bir haber metnini de verebilir; o zaman arsiv
-yerine o metin kanit olarak kullanilir.
+
+AMAÇ (bu dosya ne işe yarar?)
+  İzan uygulamasının çekirdeği: arşivde arama, gerekçe cümlesi seçme, karar
+  verme (eşikli), karar–gerekçe tutarlılık denetimi ve sonucu ekranda
+  gösterecek HTML'i üretme. Görsel kontrol de buradadır.
+
+BASİTÇE ANLATIRSAK
+  Kullanıcı bir iddia yazınca İzan önce "Bunu daha önce doğrulayan biri var
+  mı?" diye arşive bakar. Varsa doğrulayıcıların kararını ve nedenini
+  gösterir. Yoksa ve kullanıcı bir haber metni verdiyse kendisi karar verir,
+  gerekçesini işaretler ve gerekçesiyle çelişirse uyarır.
+
+NE GİRER? (girdi)
+  - cikti/arsiv.csv, arsiv_vektorleri.npy, karar_modeli.joblib, gerekce_secici.joblib, gerekceli_karar_modeli.joblib, esik_analizi.json
+  - Kullanıcının iddiası ve isteğe bağlı haber metni
+
+NE ÇIKAR? (çıktı)
+  - Sonuç sözlüğü ve ekranda gösterilecek HTML (dosya üretmez)
+
+NASIL ÇALIŞTIRILIR?
+  Tek başına çalıştırılmaz; izan_uygulama.py ve analiz dosyaları kullanır.
+
+AYRINTILAR
+  Kullanici bir iddia yazar. Izan:
+   1) Arsivde (daha once dogrulanmis iddialar) en benzer iddiayi bulur.
+   2) Iddiayi o iddianin kanit metniyle birlikte okuyup karar verir
+      (Dogru / Yanlis / Belirsiz-Karisik).
+   3) Kanit metninden kararin gerekcesi olan cumleyi secer (uzmanlardan
+      ogrenilmis gerekce secici) ve isaretler.
+  Arsivde benzer iddia yoksa tahmin UYDURMAZ, bunu soyler.
+  Kullanici kendi buldugu bir haber metnini de verebilir; o zaman arsiv
+  yerine o metin kanit olarak kullanilir.
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +45,9 @@ from scipy.sparse import hstack, csr_matrix
 # secildi (sonuclar diger yarida raporlandi). Dosya varsa oradan okunur.
 KARMA_AGIRLIK, BENZERLIK_ESIGI = 0.7, 0.5
 
+# =====================================================================
+# İZAN SINIFI: arşiv araması, gerekçe seçimi, karar ve tutarlılık denetimi
+# =====================================================================
 class Izan:
     def __init__(self, cikti_klasoru):
         from sentence_transformers import SentenceTransformer
@@ -47,6 +73,7 @@ class Izan:
             self.gerekce_modeli = joblib.load(f"{cikti_klasoru}/gerekceli_karar_modeli.joblib")
         s = joblib.load(f"{cikti_klasoru}/gerekce_secici.joblib"); self.secici, self.secici_vek = s["secici"], s["vek"]
 
+    # 1) ARŞİVDE ARA: iddiaya en çok benzeyen doğrulanmış iddiayı bul.
     def arsivde_ara(self, iddia):
         """
         Iddianin anlam vektorunu arsivdeki butun iddialarla karsilastirir (kosinus benzerligi).
@@ -67,6 +94,7 @@ class Izan:
         a, i = np.unravel_index(int(np.argmax(B)), B.shape)
         return int(i), float(B[a, i]), adaylar[a]
 
+    # 2) GEREKÇE SEÇ: kanıt metnindeki cümlelerden doğrulayıcı tarzı gerekçeyi seç.
     def gerekce_sec(self, iddia, kanit):
         cs = cumlelere_bol(kanit)
         if not cs: return [], None
@@ -78,6 +106,7 @@ class Izan:
         p = self.secici.predict_proba(hstack([X, csr_matrix(ek.astype(float))]).tocsr())[:, 1]
         return cs, int(np.argmax(p))
 
+    # 3) KARAR VER: kullanıcı kendi metnini verdiyse kararı İzan modeli verir.
     def model_karari(self, iddia, kanit):
         """Karar modeli: 'Yanlis' demek icin esik kadar guven ister (yanlis alarmi azaltir)."""
         olas = self.karar.predict_proba(self.karar_vek.transform([iddia + " " + kanit]))[0]
@@ -88,12 +117,14 @@ class Izan:
             k = S[int(np.argmax(olas))] if self.karar_esigi is None else "Yanlış"
         return k, round(float(olas[S.index(k)]), 2)
 
+    # 4) TUTARLILIK DENETİMİ: karar, gösterilen gerekçeyle uyuşuyor mu?
     def tutarlilik(self, iddia, gerekce, karar):
         """Karar-gerekce tutarlilik denetimi: yalnizca iddia + gerekce cumlesine bakan model ayni karari veriyor mu?"""
         if self.gerekce_modeli is None or not gerekce: return None
         g = self.gerekce_modeli["model"].predict(self.gerekce_modeli["vek"].transform([iddia + " " + gerekce]))[0]
         return {"tutarli": bool(g == karar), "gerekce_karari": g}
 
+    # 5) HEPSİNİ BİRLEŞTİR: kullanıcının iddiası için tam sonucu üret.
     def kontrol_et(self, iddia, kullanici_metni=None, web=False):
         """
         Iki calisma bicimi:
@@ -148,6 +179,9 @@ class Izan:
         sonuc["gerekce"] = cs[g] if g is not None else None
         return sonuc
 
+# =====================================================================
+# SONUCU EKRANDA GÖSTER: renkli etiket, sarı gerekçe, mavi alt çizgi, uyarılar
+# =====================================================================
 def html_olustur(s):
     """Sonucu ekranda gosterilecek HTML'e cevirir (gerekce cumlesi sari isaretli)."""
     e = html.escape
@@ -198,6 +232,9 @@ def html_olustur(s):
     if s.get("model_cumlesi") is not None else "") + """ Kararı körü körüne kabul etmeyin; gerekçeyi okuyun.</p></div>"""
 
 
+# =====================================================================
+# GÖRSEL KONTROL: görsel daha önce çürütülmüş mü, iddiayla uyuşuyor mu?
+# =====================================================================
 class IzanGorsel:
     """
     IZAN'IN GORSEL KONTROLU (Deney 5 ve 6'nin urune donusmus hali)
@@ -240,6 +277,7 @@ class IzanGorsel:
         return sonuc
 
 
+# Görsel kontrol sonucunu ekranda gösterilecek metne çevirir.
 def gorsel_html(s, ad="Görsel"):
     e = html.escape
     if not s.get("hazir"):

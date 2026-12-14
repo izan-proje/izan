@@ -1,24 +1,45 @@
 """
-12_berturk.py  -  BUYUK DIL MODELI DE KOPYA CEKIYOR MU?  (Colab'da GPU ile calistirin)
-=======================================================================================
-SORU: Deney 1'de basit kara kutu modelin platform adini ezberledigini gorduk.
-Ama bu model basit bir modeldi. Turkce icin egitilmis buyuk bir dil modeli
-(BERTurk, ~110 milyon parametre) daha "akilli" oldugu icin bu hataya
-dusmez mi? Yoksa daha buyuk kara kutu, daha karanlik bir kara kutu mu?
+12_berturk.py  —  BÜYÜK DİL MODELİ (BERTurk) DE KOPYA ÇEKİYOR MU?
+=================================================================
 
-YAPILANLAR (kara kutuyla birebir ayni kosullar):
-  1) BERTurk'u sadece iddia metniyle ince ayar (fine-tuning) yaparak egit.
-  2) Test setinde Makro F1'i olc.
-  3) Deney 1'in aynisini uygula: platform adi degisince / rastgele kelime
-     degisince karar ne siklikla degisiyor?
-  4) Hic gormedigi resmi bultenlerdeki yanlis iddialari ne kadar yakaliyor?
-  5) Ayni islemleri iddia + kanit metniyle egitilen BERTurk icin tekrarla.
-Sonuclar cikti/berturk_sonuc.json dosyasina yazilir.
+AMAÇ (bu dosya ne işe yarar?)
+  Türkçe BERT modelini aynı veriyle eğitir ve Deney 1 ile dış testi bu
+  modelde tekrarlar.
 
-OGRETMEN NOTU: "Ince ayar", hazir egitilmis bir dil modelini kendi
-gorevimize uyarlamaktir. Model Turkceyi zaten "biliyor"; biz ona sadece
-"dogru / yanlis / belirsiz" ayrimini ogretiyoruz. GPU olmadan bu islem
-saatler surer; Colab'da T4 GPU ile yaklasik 10-15 dakika surer.
+BASİTÇE ANLATIRSAK
+  Basit modelin yaptığı hatayı "çok daha akıllı" bir model de yapıyor mu?
+  Büyük modele aynı sınavı uyguluyoruz.
+
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+  - İnternet: BERTurk modeli ve resmî bültenler
+
+NE ÇIKAR? (çıktı)
+  - cikti/berturk_sonuc.json
+
+NASIL ÇALIŞTIRILIR?
+  python kod/12_berturk.py   (GPU gerekir; Colab defteri, adım 10). Hızlı deneme: --kucuk_test
+
+AYRINTILAR
+  SORU: Deney 1'de basit kara kutu modelin platform adini ezberledigini gorduk.
+  Ama bu model basit bir modeldi. Turkce icin egitilmis buyuk bir dil modeli
+  (BERTurk, ~110 milyon parametre) daha "akilli" oldugu icin bu hataya
+  dusmez mi? Yoksa daha buyuk kara kutu, daha karanlik bir kara kutu mu?
+
+  YAPILANLAR (kara kutuyla birebir ayni kosullar):
+    1) BERTurk'u sadece iddia metniyle ince ayar (fine-tuning) yaparak egit.
+    2) Test setinde Makro F1'i olc.
+    3) Deney 1'in aynisini uygula: platform adi degisince / rastgele kelime
+       degisince karar ne siklikla degisiyor?
+    4) Hic gormedigi resmi bultenlerdeki yanlis iddialari ne kadar yakaliyor?
+    5) Ayni islemleri iddia + kanit metniyle egitilen BERTurk icin tekrarla.
+  Sonuclar cikti/berturk_sonuc.json dosyasina yazilir.
+
+  OGRETMEN NOTU: "Ince ayar", hazir egitilmis bir dil modelini kendi
+  gorevimize uyarlamaktir. Model Turkceyi zaten "biliyor"; biz ona sadece
+  "dogru / yanlis / belirsiz" ayrimini ogretiyoruz. GPU olmadan bu islem
+  saatler surer; Colab'da T4 GPU ile yaklasik 10-15 dakika surer.
 """
 import sys, os, re, json, random, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -28,6 +49,7 @@ from torch.utils.data import DataLoader
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, get_linear_schedule_with_warmup
 from sklearn.metrics import f1_score
 
+# ---------------- 0) Ayarlar (sabit tohum = tekrarlanabilir sonuç) ----------------
 ap = argparse.ArgumentParser()
 ap.add_argument("--kucuk_test", action="store_true", help="Kodun calistigini hizlica denemek icin cok kucuk veriyle calistirir")
 arg = ap.parse_args()
@@ -39,6 +61,7 @@ MODEL_ADI = "dbmdz/bert-base-turkish-cased"
 SINIFLAR = ["Belirsiz/Karışık", "Doğru", "Yanlış"]
 print("Cihaz:", CIHAZ)
 
+# ---------------- 1) Veriyi yükle ----------------
 egitim = pd.read_csv(f"{KOK}/veri/egitim.csv"); test = pd.read_csv(f"{KOK}/veri/test.csv")
 from huggingface_hub import hf_hub_download
 dmm = pd.read_parquet(hf_hub_download("iletisim/dezenformasyon-bultenleri", "data/train-00000-of-00001.parquet", repo_type="dataset"))
@@ -50,6 +73,7 @@ PLATFORMLAR = ["Twitter", "Instagram", "Facebook", "TikTok", "YouTube", "WhatsAp
 desen = re.compile(r"\b(" + "|".join(PLATFORMLAR) + r")", re.IGNORECASE)
 tok = AutoTokenizer.from_pretrained(MODEL_ADI)
 
+# ---------------- 2) BERTurk'ü bizim üç sınıfımız için eğiten fonksiyon ----------------
 def egit(metinler, etiketler, maks_uzunluk, epok):
     model = AutoModelForSequenceClassification.from_pretrained(MODEL_ADI, num_labels=3).to(CIHAZ)
     y = torch.tensor([SINIFLAR.index(e) for e in etiketler])
@@ -75,6 +99,8 @@ def egit(metinler, etiketler, maks_uzunluk, epok):
     model.eval(); return model
 
 @torch.no_grad()
+
+# Eğitilmiş modelle tahmin (64'lük gruplar hâlinde).
 def tahmin(model, metinler, maks_uzunluk):
     sonuc = []
     for i in range(0, len(metinler), 64):
@@ -82,6 +108,7 @@ def tahmin(model, metinler, maks_uzunluk):
         sonuc += model(**k).logits.argmax(-1).tolist()
     return np.array([SINIFLAR[j] for j in sonuc])
 
+# Deney 1'in BERTurk sürümü.
 def platform_testi(model, maks_uzunluk, ek_metin=None):
     o = test[test["claim"].str.contains(desen)].reset_index(drop=True)
     sozluk = sorted({w for s in egitim["claim"] for w in re.findall(r"\w+", s) if len(w) > 3 and not desen.search(w)})
@@ -100,6 +127,7 @@ def platform_testi(model, maks_uzunluk, ek_metin=None):
     asil_pl = np.array([asil[i] for i in kimlik]); asil_rs = np.repeat(asil, 6)
     return round(100 * float(np.mean(pl != asil_pl)), 1), round(100 * float(np.mean(rs != asil_rs)), 1), len(o)
 
+# ---------------- 3) İki BERTurk modeli: yalnızca iddia ve iddia + kanıt ----------------
 sonuclar = {}
 epok = 1 if arg.kucuk_test else 3
 for ad, maks, metin_f, dmm_f in [

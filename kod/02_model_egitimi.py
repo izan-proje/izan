@@ -1,20 +1,41 @@
 """
-02_model_egitimi.py
-=====================
-AMAC: Turkce iddia metinlerinden "Dogru / Yanlis / Belirsiz-Karisik"
-      tahmini yapan bir temel (baseline) siniflandirma modeli kurmak.
+02_model_egitimi.py  —  KARA KUTU MODELİ EĞİT
+=============================================
 
-NEDEN TF-IDF + Lojistik Regresyon ile basliyoruz (BERT/derin ogrenme DEGIL)?
-  - Calisma ortamimizda GPU yok, sadece 2 CPU cekirdegi var. Buyuk bir dil
-    modelini (BERTurk gibi) egitmek saatler surer ve bu makinede pratik degil.
-  - PEDAGOJIK NEDEN: Ogrencilerin once "basit ama yorumlanabilir" bir model
-    gormesi, XAI (aciklanabilir yapay zeka) bolumune gecildiginde "model hangi
-    kelimelere bakarak karar veriyor" sorusunu somut olarak gorebilmelerini
-    saglar. TF-IDF + Lojistik Regresyon'da her kelimenin agirligi dogrudan
-    okunabilir - bu "kutunun icini acmak" icin ideal bir baslangic noktasi.
-  - Bu bir taban cizgisi (baseline): raporda "ileri asama olarak BERTurk ile
-    ince ayar (fine-tuning) planliyoruz" diye gelistirilebilirlik kismina
-    yazilabilir (TUBITAK'in 'gelistirilebilirlik/yayginlastirma' kriteri).
+AMAÇ (bu dosya ne işe yarar?)
+  Yalnızca iddia metnini okuyarak "Yanlış / Doğru / Belirsiz" diyen temel
+  modeli (kara kutu) eğitir ve test setinde başarısını ölçer.
+
+BASİTÇE ANLATIRSAK
+  Model, binlerce örneğe bakıp hangi kelimelerin hangi sonuca işaret
+  ettiğini öğrenir; tıpkı çok soru çözen bir öğrencinin ipuçlarını fark
+  etmesi gibi. Sonra hiç görmediği sınav sorularında denenir.
+
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+
+NE ÇIKAR? (çıktı)
+  - cikti/model.joblib (kara kutu model)
+  - cikti/vektorlestirici.joblib (metni sayıya çeviren araç)
+  - cikti/test_tahminli.csv
+
+NASIL ÇALIŞTIRILIR?
+  python kod/02_model_egitimi.py   (Colab defteri, adım 4)
+
+AYRINTILAR
+  AMAC: Turkce iddia metinlerinden "Dogru / Yanlis / Belirsiz-Karisik"
+        tahmini yapan bir temel (baseline) siniflandirma modeli kurmak.
+
+  NEDEN TF-IDF + Lojistik Regresyon ile basliyoruz (BERT/derin ogrenme DEGIL)?
+    - Hizli ve ucuzdur; her bilgisayarda calisir. Buyuk dil modeli (BERTurk) ayrica
+      12_berturk.py dosyasinda ayni testlerden gecirilir.
+    - PEDAGOJIK NEDEN: Ogrencilerin once "basit ama yorumlanabilir" bir model
+      gormesi, XAI (aciklanabilir yapay zeka) bolumune gecildiginde "model hangi
+      kelimelere bakarak karar veriyor" sorusunu somut olarak gorebilmelerini
+      saglar. TF-IDF + Lojistik Regresyon'da her kelimenin agirligi dogrudan
+      okunabilir - bu "kutunun icini acmak" icin ideal bir baslangic noktasi.
+    - Bu bir taban cizgisidir (baseline); BERTurk ile karsilastirma 12_berturk.py'dedir.
 """
 
 import os
@@ -26,6 +47,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import classification_report, confusion_matrix, f1_score
 import joblib
 
+# ---------------------------------------------------------------
+# ADIM 0: Eğitim ve test verisini oku
+# ---------------------------------------------------------------
 VERI_KLASORU = f"{KOK}/veri"
 MODEL_KLASORU = f"{KOK}/cikti"
 
@@ -80,7 +104,6 @@ model.fit(X_egitim, y_egitim)
 # olabilir (yukarida acikladigimiz gibi). Bunun yerine MACRO F1 kullaniyoruz:
 # her sinifin F1 skorunu AYRI AYRI hesaplayip ortalamasini alir - yani
 # "Dogru" sinifindaki basari, "Yanlis" sinifindakiyle ESIT AGIRLIKTA sayilir.
-# (Not: onceki GNN projenizde de Macro F1 kullanilmisti - ayni mantik.)
 tahminler = model.predict(X_test)
 macro_f1 = f1_score(y_test, tahminler, average="macro")
 

@@ -1,18 +1,43 @@
 """
-16_saglamlik_kontrolleri.py  -  JURININ SORACAGI UC SORUYA DENEYSEL CEVAP
-=========================================================================
-S1) "%94 sonucunda veri sizintisi var mi?" Ayni iddia hem egitim verisinde
-    (FCTR) hem de resmi bultenlerde bulunabilir. Bultenlerden, egitimdeki bir
-    iddiaya anlamca cok benzeyen (kosinus >= 0,80) kayitlari cikarip dis testi
-    yeniden yapariz.
-S2) "Model kaniti mi okuyor, yoksa 'dogru degildir' gibi hukum kaliplarini mi?"
-    Kanit metinlerinden hukum ifadelerini silip (yanlis, dogru degil, asilsiz,
-    gercegi yansitmamaktadir, manipulasyon...) modeli yeniden test ederiz.
-S3) "Gerekce cumlesi gercekten karari tasiyor mu?" (kapsayicilik testi, ERASER)
-    Secilen gerekce cumlesini kanittan CIKARIRIZ ve modelin tahmin ettigi
-    sinifa verdigi olasiligin ne kadar dustugune bakariz. Buyuk dusus = cumle
-    karar icin onemli. Karsilastirma: standart XAI cumlesi, Izan cumlesi,
-    rastgele cumle.
+16_saglamlik_kontrolleri.py  —  SAĞLAMLIK KONTROLLERİ
+=====================================================
+
+AMAÇ (bu dosya ne işe yarar?)
+  (S1) Dış testte eğitimdekine benzeyen kayıtları çıkarır (sızıntı
+  kontrolü); (S2) hüküm ifadelerini silip ezberi sınar; (S3) gerekçe cümlesi
+  çıkarılınca modelin güveninin ne kadar düştüğünü ölçer.
+
+BASİTÇE ANLATIRSAK
+  Sonucumuz şans eseri ya da hileli olabilir mi? Bu dosya "Ya model cevabı
+  önceden gördüyse?" ve "Ya sadece 'asılsız' kelimesini ezberlediyse?"
+  sorularını tek tek sınar.
+
+NE GİRER? (girdi)
+  - veri/fctr.csv
+  - veri/egitim.csv
+  - veri/test.csv
+  - cikti/karar_modeli.joblib
+  - İnternet: resmî bültenler
+
+NE ÇIKAR? (çıktı)
+  - cikti/saglamlik_kontrolleri.json
+
+NASIL ÇALIŞTIRILIR?
+  python kod/16_saglamlik_kontrolleri.py   (Colab defteri, adım 9b)
+
+AYRINTILAR
+  S1) "%94 sonucunda veri sizintisi var mi?" Ayni iddia hem egitim verisinde
+      (FCTR) hem de resmi bultenlerde bulunabilir. Bultenlerden, egitimdeki bir
+      iddiaya anlamca cok benzeyen (kosinus >= 0,80) kayitlari cikarip dis testi
+      yeniden yapariz.
+  S2) "Model kaniti mi okuyor, yoksa 'dogru degildir' gibi hukum kaliplarini mi?"
+      Kanit metinlerinden hukum ifadelerini silip (yanlis, dogru degil, asilsiz,
+      gercegi yansitmamaktadir, manipulasyon...) modeli yeniden test ederiz.
+  S3) "Gerekce cumlesi gercekten karari tasiyor mu?" (kapsayicilik testi, ERASER)
+      Secilen gerekce cumlesini kanittan CIKARIRIZ ve modelin tahmin ettigi
+      sinifa verdigi olasiligin ne kadar dustugune bakariz. Buyuk dusus = cumle
+      karar icin onemli. Karsilastirma: standart XAI cumlesi, Izan cumlesi,
+      rastgele cumle.
 """
 import sys, os, re, json, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +58,7 @@ f["kategori"] = f["label"].map(harita).fillna("Belirsiz/Karışık")
 dmm = pd.read_parquet(hf_hub_download("iletisim/dezenformasyon-bultenleri", "data/train-00000-of-00001.parquet", repo_type="dataset"))
 dmm = dmm[dmm["claim"].str.len().between(40, 800)].reset_index(drop=True)      # Deney 3 ile ayni dis test kumesi
 
+# Aynı ayarlarda model kuran yardımcı.
 def kur(metin, y):
     v = TfidfVectorizer(max_features=20000, ngram_range=(1, 2), min_df=2, sublinear_tf=True, preprocessor=tr_kucuk)
     return v, LogisticRegression(max_iter=2000, class_weight="balanced", random_state=42).fit(v.fit_transform(metin), y)

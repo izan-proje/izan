@@ -1,20 +1,42 @@
 """
-13_ek_sekiller.py  -  RAPOR VE EKLER ICIN BUTUN SEKILLER (300 dpi, baski kalitesi)
-==================================================================================
-Bu dosya deney sonuclarindan ve modellerden asagidaki sekilleri uretir.
-Hicbir sayi elle yazilmaz; hepsi cikti/ klasorundeki sonuc dosyalarindan
-ve egitilmis modellerden okunur. Colab'da calistirildiginda sekiller
-Drive'daki cikti/sekiller klasorune kaydedilir.
-  diyagram_arastirma_akisi  - projenin arastirma tasarimi
-  diyagram_izan_mimarisi    - Izan uygulamasinin calisma akisi
-  ek_sinif_yil              - yillara gore iddia ve sinif dagilimi
-  ek_karmasiklik            - iki modelin karmasiklik matrisi
-  ek_kelimeler              - kara kutunun en cok dayandigi kelimeler
-  ek_platform_matrisi       - hangi platform degisimi karari ne siklikla degistiriyor
-  ek_gerekce_dagilim        - gerekce skorlarinin dagilimi (iki olcut)
-  ek_kisayol_kapatma        - kisayolu kapatma denemeleri
-  ek_zaman                  - zaman kaymasi
-  ek_berturk                - BERTurk karsilastirmasi (berturk_sonuc.json varsa)
+13_ek_sekiller.py  —  DİYAGRAMLAR VE EK ŞEKİLLER
+================================================
+
+AMAÇ (bu dosya ne işe yarar?)
+  Araştırma akışı ve İzan mimarisi diyagramları ile rapordaki ve eklerdeki
+  diğer şekilleri (karmaşıklık matrisi, platform matrisi, sağlamlık, zaman
+  kayması vb.) çizer.
+
+BASİTÇE ANLATIRSAK
+  Bütün deney sonuçlarını okuyup her biri için anlaşılır bir resim çizen
+  dosya. Raporda gördüğün şekillerin çoğu buradan çıkar.
+
+NE GİRER? (girdi)
+  - cikti/ altındaki deney sonuç dosyaları ve modeller
+  - veri/fctr.csv
+  - veri/test.csv
+
+NE ÇIKAR? (çıktı)
+  - cikti/sekiller/diyagram_*.png ve ek_*.png
+
+NASIL ÇALIŞTIRILIR?
+  python kod/13_ek_sekiller.py   (Colab defteri, adım 12)
+
+AYRINTILAR
+  Bu dosya deney sonuclarindan ve modellerden asagidaki sekilleri uretir.
+  Hicbir sayi elle yazilmaz; hepsi cikti/ klasorundeki sonuc dosyalarindan
+  ve egitilmis modellerden okunur. Colab'da calistirildiginda sekiller
+  Drive'daki cikti/sekiller klasorune kaydedilir.
+    diyagram_arastirma_akisi  - projenin arastirma tasarimi
+    diyagram_izan_mimarisi    - Izan uygulamasinin calisma akisi
+    ek_sinif_yil              - yillara gore iddia ve sinif dagilimi
+    ek_karmasiklik            - iki modelin karmasiklik matrisi
+    ek_kelimeler              - kara kutunun en cok dayandigi kelimeler
+    ek_platform_matrisi       - hangi platform degisimi karari ne siklikla degistiriyor
+    ek_gerekce_dagilim        - gerekce skorlarinin dagilimi (iki olcut)
+    ek_kisayol_kapatma        - kisayolu kapatma denemeleri
+    ek_zaman                  - zaman kaymasi
+    ek_berturk                - BERTurk karsilastirmasi (berturk_sonuc.json varsa)
 """
 import sys, os, re, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +55,8 @@ plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 10, "axes.spines
                      "axes.edgecolor": "#bbbbbb", "axes.labelcolor": YAZI, "xtick.color": YAZI, "ytick.color": YAZI,
                      "axes.titlesize": 11, "axes.titlelocation": "left", "axes.titlecolor": YAZI})
 virgul = mtick.FuncFormatter(lambda x, _: f"{x:g}".replace(".", ","))
+
+# Şekli 300 dpi (baskı kalitesi) kaydeden yardımcı.
 def kaydet(fig, ad):
     fig.tight_layout(); fig.savefig(f"{S}/{ad}.png", dpi=300, facecolor="white"); plt.close(fig); print("  ", ad)
 def etiketle(ax, cubuklar, bicim="{:.1f}"):

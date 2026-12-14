@@ -1,24 +1,47 @@
 """
-03_xai_aciklama.py
-=====================
-AMAC: Modelin "neden bu karari verdigini" aciklamak - projenin XAI
-      (Aciklanabilir Yapay Zeka) bolumu burasi.
+03_xai_aciklama.py  —  KARA KUTUNUN İÇİNE BAK (SHAP)
+====================================================
 
-OGRETMEN NOTU: XAI'de iki tur aciklama vardir, ikisini de gosteriyoruz:
-  1) KURESEL (global) aciklama: "Model genel olarak hangi kelimelere
-     onem veriyor?" -> Butun veri seti icin gecerli bir ozet.
-  2) YEREL (local) aciklama: "Bu TEK iddia icin model neden boyle
-     karar verdi?" -> Tek bir ornek uzerinden, SHAP ile.
+AMAÇ (bu dosya ne işe yarar?)
+  Kara kutu modelin hangi kelimelere bakarak karar verdiğini gösterir: hem
+  genel olarak (her sınıf için en etkili kelimeler) hem tek tek örneklerde
+  (SHAP).
 
-NEDEN SHAP? SHAP (SHapley Additive exPlanations), oyun teorisinden gelen
-  "Shapley degeri" kavramini kullanir: her kelimenin tahmine ne kadar
-  katki yaptigini adil bir sekilde paylastirir (butun kelime
-  kombinasyonlarini teorik olarak dusunup ortalama katkiyi hesaplar).
-  Lojistik Regresyon gibi DOGRUSAL modellerde bu hesap kapali-formda
-  (exact, yaklaşıksız) ve çok hızlı yapılabilir - bu yuzden
-  shap.LinearExplainer kullaniyoruz (buyuk dil modellerinde kullanilan
-  shap.Explainer/DeepExplainer çok daha yavas olurdu, 2 CPU'luk makinemizde
-  bu secim onemli).
+BASİTÇE ANLATIRSAK
+  Bir öğrenciye "Bu cevabı neden verdin?" diye sormak gibi. Cevap bize
+  modelin "twitter", "instagram" gibi ilgisiz kelimelere baktığını gösterdi;
+  Deney 1 buradan doğdu.
+
+NE GİRER? (girdi)
+  - cikti/model.joblib
+  - cikti/vektorlestirici.joblib
+  - cikti/test_tahminli.csv
+
+NE ÇIKAR? (çıktı)
+  - Ekrana açıklamalar (dosya üretmez)
+
+NASIL ÇALIŞTIRILIR?
+  python kod/03_xai_aciklama.py   (Colab defteri, adım 4)
+
+AYRINTILAR
+  AMAC: Modelin "neden bu karari verdigini" aciklamak - projenin XAI
+        (Aciklanabilir Yapay Zeka) bolumu burasi.
+
+  OGRETMEN NOTU: XAI'de iki tur aciklama vardir, ikisini de gosteriyoruz:
+    1) KURESEL (global) aciklama: "Model genel olarak hangi kelimelere
+       onem veriyor?" -> Butun veri seti icin gecerli bir ozet.
+    2) YEREL (local) aciklama: "Bu TEK iddia icin model neden boyle
+       karar verdi?" -> Tek bir ornek uzerinden, SHAP ile.
+
+  NEDEN SHAP? SHAP (SHapley Additive exPlanations), oyun teorisinden gelen
+    "Shapley degeri" kavramini kullanir: her kelimenin tahmine ne kadar
+    katki yaptigini adil bir sekilde paylastirir (butun kelime
+    kombinasyonlarini teorik olarak dusunup ortalama katkiyi hesaplar).
+    Lojistik Regresyon gibi DOGRUSAL modellerde bu hesap kapali-formda
+    (exact, yaklaşıksız) ve çok hızlı yapılabilir - bu yuzden
+    shap.LinearExplainer kullaniyoruz (buyuk dil modellerinde kullanilan
+    shap.Explainer/DeepExplainer çok daha yavas olurdu, 2 CPU'luk makinemizde
+    bu secim onemli).
 """
 
 import os
@@ -28,6 +51,7 @@ import numpy as np
 import joblib
 import shap
 
+# Kaydedilmiş kara kutu modeli, vektörleştiriciyi ve test verisini oku.
 MODEL_KLASORU = f"{KOK}/cikti"
 
 model = joblib.load(f"{MODEL_KLASORU}/model.joblib")

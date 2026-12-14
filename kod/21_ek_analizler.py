@@ -1,29 +1,57 @@
 """
-21_ek_analizler.py  -  BILIMSEL KANITI GUCLENDIREN EK ANALIZLER
-================================================================
-Bir juri uyesinin sorabilecegi uc soruya sayiyla cevap veriyoruz:
+21_ek_analizler.py  —  BASİT YÖNTEMLERLE KARŞILAŞTIRMA VE DENGELİ ÖLÇÜTLER
+==========================================================================
 
-A) "Gerekce seciciniz basit bir yontemden daha mi iyi?"
-   Gercek kullanimda dogrulayicinin ozeti elimizde YOKTUR. Bu yuzden adil
-   basit yontemler, yalnizca iddiayi ve kanit metnini kullanan yontemlerdir:
-     - iddiaya kelimece en benzeyen cumle
-     - iddiaya anlamca en benzeyen cumle (cok dilli dil modeli)
-     - en uzun cumle
-   Not: "ozete en benzeyen cumle" ozeti gordugu icin hile sayilir; raporda
-   bu zaten "ust sinir" olarak verilmistir.
+AMAÇ (bu dosya ne işe yarar?)
+  İzan'ın gerekçe seçicisini yalnızca iddia ve kanıtı kullanan basit
+  yöntemlerle karşılaştırır; farkların büyüklüğünü (etki büyüklüğü) ve
+  modellerin dengeli ölçütlerini hesaplar. Test verisi burada yalnızca son
+  değerlendirme için kullanılır.
 
-B) Ablasyon (ozellik gruplarini cikarma) bu dosyada YAPILMAZ.
-   Ablasyon tasarim kararlarini etkiledigi icin test verisiyle yapilmamalidir;
-   ayri dosyada (26_ablasyon.py, Izan_Ablasyon.ipynb) yalnizca egitim verisinde
-   5 katli capraz dogrulamayla yapilmistir. Burada test verisi yalnizca son
-   karsilastirma icin bir kez kullanilir.
+BASİTÇE ANLATIRSAK
+  "İzan iyi, ama çok basit bir yöntem de aynı işi yapmaz mıydı?" sorusuna
+  cevap. En uzun cümleyi ya da iddiaya en benzeyen cümleyi seçmek gibi basit
+  yollarla yarıştırıyoruz.
 
-C) "Farklar ne kadar buyuk?"  -> etki buyuklukleri
-   - Eslestirilmis karsilastirmalarda: Cohen d_z ve sirali-iki-serili korelasyon (r)
-   - Oranlarda: Cohen h
+NE GİRER? (girdi)
+  - veri/egitim.csv
+  - veri/test.csv
+  - cikti/model.joblib
+  - cikti/karar_modeli.joblib
+  - cikti/deney1_sonuc.json
+  - cikti/deney3_sonuc.json
 
-D) "Model dengeli olcutlerde nasil?"  -> dengeli dogruluk, sinif bazinda
-   kesinlik/duyarlilik, ozgulluk ve PR-AUC
+NE ÇIKAR? (çıktı)
+  - cikti/ek_analizler.json
+  - cikti/sekiller/ek_baseline.png
+
+NASIL ÇALIŞTIRILIR?
+  python kod/21_ek_analizler.py   (Colab defteri, adım 9b)
+
+AYRINTILAR
+  Bir juri uyesinin sorabilecegi uc soruya sayiyla cevap veriyoruz:
+
+  A) "Gerekce seciciniz basit bir yontemden daha mi iyi?"
+     Gercek kullanimda dogrulayicinin ozeti elimizde YOKTUR. Bu yuzden adil
+     basit yontemler, yalnizca iddiayi ve kanit metnini kullanan yontemlerdir:
+       - iddiaya kelimece en benzeyen cumle
+       - iddiaya anlamca en benzeyen cumle (cok dilli dil modeli)
+       - en uzun cumle
+     Not: "ozete en benzeyen cumle" ozeti gordugu icin hile sayilir; raporda
+     bu zaten "ust sinir" olarak verilmistir.
+
+  B) Ablasyon (ozellik gruplarini cikarma) bu dosyada YAPILMAZ.
+     Ablasyon tasarim kararlarini etkiledigi icin test verisiyle yapilmamalidir;
+     ayri dosyada (26_ablasyon.py, Izan_Ablasyon.ipynb) yalnizca egitim verisinde
+     5 katli capraz dogrulamayla yapilmistir. Burada test verisi yalnizca son
+     karsilastirma icin bir kez kullanilir.
+
+  C) "Farklar ne kadar buyuk?"  -> etki buyuklukleri
+     - Eslestirilmis karsilastirmalarda: Cohen d_z ve sirali-iki-serili korelasyon (r)
+     - Oranlarda: Cohen h
+
+  D) "Model dengeli olcutlerde nasil?"  -> dengeli dogruluk, sinif bazinda
+     kesinlik/duyarlilik, ozgulluk ve PR-AUC
 """
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -39,6 +67,7 @@ from sklearn.metrics import (balanced_accuracy_score, precision_recall_fscore_su
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rng = np.random.default_rng(42)
 
+# ---------------- 0) Veriyi oku ve her kanıt metnini cümlelere ayır ----------------
 egitim = pd.read_csv(f"{KOK}/veri/egitim.csv"); test = pd.read_csv(f"{KOK}/veri/test.csv")
 
 def belge_cumleleri(df):
