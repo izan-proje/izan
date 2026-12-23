@@ -1,0 +1,14 @@
+{
+  "name": "İzan",
+  "short_name": "İzan",
+  "description": "Paylaşılan gönderiyi doğrulama kuruluşlarının incelediği iddialarla karşılaştırır.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "lang": "tr",
+  "background_color": "#ffffff",
+  "theme_color": "#1d4ed8",
+  "icons": [{"src": "simge192.png", "sizes": "192x192", "type": "image/png"}, {"src": "simge512.png", "sizes": "512x512", "type": "image/png"}],
+  "share_target": {"action": "paylas", "method": "POST", "enctype": "multipart/form-data",
+                   "params": {"title": "baslik", "text": "metin", "url": "adres", "files": [{"name": "dosya", "accept": ["image/*"]}]}}
+}

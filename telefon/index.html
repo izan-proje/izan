@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İzan</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="simge192.png">
+<meta name="theme-color" content="#1d4ed8">
+<style>
+  body { font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 18px; color: #1f2937; max-width: 640px; }
+  h1 { margin: 0 0 4px; font-size: 22px; } .alt { color: #6b7280; margin: 0 0 14px; }
+  textarea, input[type=url] { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font: inherit; }
+  button { margin-top: 12px; width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #1d4ed8; color: #fff; font: 600 16px system-ui; }
+  .kart { padding: 14px; border-radius: 10px; border: 1px solid #e5e7eb; margin: 12px 0; }
+  .etiket { display: inline-block; padding: 2px 10px; border-radius: 12px; color: #fff; font-weight: 700; }
+  .yanlis { background: #c0392b; } .dogru { background: #1e8449; } .karisik { background: #d68910; } .dolandiricilik { background: #6c1d8f; } .yok { background: #9ca3af; }
+  .uyari { padding: 8px 10px; background: #f3e8fa; border-left: 4px solid #6c1d8f; font-weight: 600; } .not { color: #6b7280; font-size: 14px; } a { color: #1d4ed8; }
+  .dugmeler { display: flex; flex-wrap: wrap; gap: 8px; } .dugmeler button, a.dugme { width: auto; margin: 0; padding: 9px 12px; font: 600 14px system-ui; border-radius: 8px; }
+  .ikinci { background: #eef2ff; color: #1d4ed8; } a.dugme { background: #1e8449; color: #fff; text-decoration: none; }
+  .uyari2 { padding: 8px 10px; background: #fdf2e0; border-left: 4px solid #b9770e; font-weight: 600; }
+  ol { padding-left: 22px; } li { margin: 6px 0; } summary { cursor: pointer; }
+  #durum { color: #6b7280; font-size: 14px; min-height: 20px; }
+</style>
+</head>
+<body>
+<h1>İzan</h1>
+<p class="alt">Bir gönderiyi, haberi ya da görseli kontrol edin. Bu sayfayı telefonunuza uygulama olarak eklerseniz (tarayıcı menüsü → <b>Ana ekrana ekle</b>)
+Facebook, WhatsApp, Instagram, YouTube ve TikTok'ta <b>Paylaş → İzan</b> ile doğrudan gönderebilirsiniz.</p>
+<textarea id="metin" rows="4" placeholder="Gönderiyi ya da size gelen mesajı buraya yapıştırın"></textarea>
+<p>Görsel: <input type="file" id="dosya" accept="image/*"></p>
+<button id="kontrol">Kontrol et</button>
+<p id="durum"></p>
+<div id="sonuc"></div>
+<details class="kart" id="android"><summary><b>Kendiliğinden uyarsın: Android</b></summary>
+<p>İzan uygulaması WhatsApp, Telegram, Instagram, Messenger, TikTok ve SMS bildirimlerini okur; para, kod ya da şifre isteyen mesajda kendiliğinden uyarır. İnternet izni yoktur, mesajlar telefondan çıkamaz.</p>
+<p class="dugmeler"><a class="dugme" href="izan_uygulama.apk" download>Uygulamayı indir</a></p>
+<p class="not">İndirdikten sonra açın, “Kabul ediyorum, İzan'ı aç” düğmesine basın ve listeden İzan'a izin verin.</p>
+</details>
+<details class="kart" id="ios"><summary><b>Kendiliğinden uyarsın: iOS (iOS 27 ve üstü)</b></summary>
+<p>Bir kez eklenir, sonra mesaj gelince kendiliğinden çalışır. Mesajlar telefondan çıkmaz.</p>
+<p class="dugmeler"><a class="dugme" href="https://www.icloud.com/shortcuts/a9eac7a7b98b49298c1341715e4ce8bd">iOS'a ekle</a></p>
+<ol>
+<li>Düğmeye basın, açılan sayfada kestirmeyi ekleyin.</li>
+<li>Kestirmeler uygulamasında <b>İzan</b>'ı açın, en üstteki otomasyonu etkinleştirin ve sormadan çalışmasına izin verin.</li>
+<li>WhatsApp'ta <b>Ayarlar → Bildirimler → Önizlemeyi Göster</b> açık olsun. İzan yalnızca bildirimde görünen yazıyı okuyabilir.</li>
+</ol>
+<details><summary>Düğme çalışmazsa elle kurun</summary>
+<ol>
+<li>Yeni bir kestirme açın, adını <b>İzan</b> koyun.</li>
+<li><b>Otomasyon</b> bölümünden <b>Uygulama bildirimi aldığımda</b>'yı ekleyin. <b>Uygulama</b>'ya dokunup WhatsApp, Telegram, Instagram, Messenger, TikTok ve Mesajlar'ı birlikte seçin.</li>
+<li><b>Metni Eşleştir</b> işlemini ekleyin. <b>Metin</b> kutusuna dokunup <b>Bildirim</b>'i, sonra <b>Gövde</b>'yi seçin.</li>
+<li>Kural kutusundaki yazıyı köşeli parantezleriyle birlikte silin, aşağıdaki kuralı yapıştırın.</li>
+<li><b>Eğer</b> işlemini ekleyin, <b>eşittir</b> yerine <b>herhangi bir değeri var</b>'ı seçin. <b>Aksi Hâlde</b> kutusunu silin.</li>
+<li><b>Bildirimi Göster</b> işlemini ekleyin ve yazın: “ÖNCE ARA! Bu mesaj sizden para ya da kod istiyor olabilir. Göndermeden önce kişiyi telefonla arayın.”</li>
+<li><b>Son Eğer</b> kutusunu boş yerinden tutup bildirimin altına sürükleyin. Bildirim, Eğer ile Son Eğer arasında kalmalı.</li>
+<li>Telefonu kilitleyip başka bir telefondan deneme mesajı alın. Sohbet ekranı açıkken bildirim gelmez, uyarı da çıkmaz.</li>
+</ol>
+<p class="dugmeler"><button class="ikinci" id="kural">Kuralı kopyala</button></p>
+</details>
+<p class="not">Eski iOS sürümlerinde mesajı kopyalayıp bu sayfaya yapıştırın.</p>
+</details>
+<details class="kart" id="calindi"><summary><b>Hesabım ya da telefonum çalındı, ne yapmalıyım?</b></summary>
+<p>Kendi telefonunuz kilitlendiyse bu sayfayı bir yakınınızın telefonundan açın.</p>
+<ol>
+<li><b>Bankanızı arayın.</b> Kartın arkasındaki numaradan hesabı, kartları ve mobil bankacılığı kapattırın. Para gittiyse hemen itiraz edin.</li>
+<li><b>Hattınızı kapattırın.</b> Telefon elinizde değilse operatörünüzü arayın; böylece doğrulama kodları dolandırıcıya gitmez.</li>
+<li><b>Yakınlarınıza haber verin.</b> Aşağıdaki hazır mesajı başka bir telefondan gönderin.</li>
+<li><b>Hesaplarınızı geri alın.</b> Güvenli bir cihazdan önce e-posta şifrenizi, sonra diğer şifreleri değiştirin; açık oturumları kapatın ve iki adımlı doğrulamayı açın.</li>
+<li><b>Şikâyetçi olun.</b> Mesajları ve IBAN bilgisini silmeden saklayın; polise ya da savcılığa başvurun.</li>
+</ol>
+<p><label>Adınız: <input type="text" id="ad" style="padding:8px;border:1px solid #d1d5db;border-radius:8px;font:inherit"></label></p>
+<p class="dugmeler"><a class="dugme" id="haber" target="_blank" href="#">💬 Yakınlarıma uyarı mesajı gönder</a></p>
+</details>
+<p class="not">İzan, iddiayı doğrulama kuruluşlarının daha önce incelediği iddialarla karşılaştırır; arşivde olmayan yeni içeriklerde yanlış bilginin ikna taktiklerini gösterir. Arama telefonunuzda yapılır; yazdıklarınız hiçbir yere gönderilmez.</p>
+<script src="eslestir.js"></script>
+<script src="tuzak.js"></script>
+<script src="uygulama.js"></script>
+</body>
+</html>
