@@ -1,59 +1,55 @@
-# İzan: Dezenformasyon Tespitinde Kanıta Dayalı Açıklanabilir Yapay Zekâ
+# İzan: Sosyal Medyadaki Dezenformasyonu Gerekçesiyle Gösteren Medya Okuryazarlığı Aracı
 
-İzan, Türkçe bir iddianın doğru mu yanlış mı olduğuna karar verirken kararını doğrulama metninden seçtiği tek bir cümleyle gerekçelendiren, emin olmadığında kullanıcıyı uyaran bir yapay zekâ aracıdır. Proje üç soruyu inceler:
+TÜBİTAK 2204-A Lise Öğrencileri Araştırma Projeleri Yarışması, 2026-2027
 
-1. **Kısayol öğrenme:** Yalnızca iddia metnine bakan "kara kutu" model doğru nedene mi bakıyor, yoksa "Twitter", "Facebook" gibi ilgisiz kelimelere mi? (Deney 1)
-2. **Gerekçe:** İzan'ın gösterdiği gerekçe, uzmanların yazdığı gerekçeye standart açıklama yönteminden daha çok benziyor mu? (Deney 2) Karar ne kadar güvenilir, İzan ne zaman uyarmalı? (Deney 3)
-3. **Medya okuryazarlığı:** Yapay zekânın kararını mı yoksa gerekçesini mi görmek, insanların yanlış haberi ayırt etme becerisini güçlendiriyor ve yardım bitince de kalıcı oluyor? (Deney 4, yetişkin anketi)
+İzan, sosyal medyada görülen bir iddiayı 8118 doğrulanmış iddialık arşivde arar. Benzer bir iddia bulursa doğrulayıcının kararını, kararın **gerekçesini** ve kaynağını gösterir. Bulamazsa karar uydurmaz.
+
+## Araştırma soruları
+
+1. **Model doğru nedene mi bakıyor?** İddiadaki "Twitter" kelimesi "Instagram" olunca karar değişiyor mu? (Deney 1 ve 3)
+2. **Gösterilen gerekçe, doğrulayıcının gerekçesine benziyor mu?** (Deney 2)
+3. **Gerekçe insanlara yardım ediyor mu?** (Deney 4)
 
 ## Klasörler
 
-| Klasör | İçerik |
+| Klasör | İçinde ne var? |
 |---|---|
-| `kod/` | Bütün kod (aşağıdaki tablo) |
-| `veri/` | İndirilen ve hazırlanan veri, dil modeli önbelleği, görsel parmak izleri (ilk çalıştırmada oluşur) |
-| `cikti/modeller/` | Eğitilmiş modeller ve eşikler |
-| `cikti/sonuclar/` | Her deneyin sonuçları (.json) |
-| `cikti/sekiller/` | Rapordaki bütün şekiller (300 dpi) |
-| `anket/` | Anket maddeleri, Google Form kodu, yanıtlar |
-| `calismalar/` | Her çalıştırmanın kaydı: özet, sonuçlar, şekiller, ekran çıktıları |
+| `kod/` | Deneylerin Python kodları |
+| `eklenti/` | Tarayıcı eklentisi (JavaScript); arşiv dosyası `kod/eklenti_dizini.py` ile oluşturulur |
+| `telefon/` | Telefon sayfası (JavaScript) |
+| `android/` | Mesaj bildirimlerini okuyup uyaran Android uygulaması (Java) |
 
-## Kod
+## Kodlar (çalışma sırasıyla)
 
 | Dosya | Ne yapar? |
 |---|---|
-| `ortak.py` | Bütün dosyaların kullandığı ortak araçlar: klasörler, metin işleme, modeller, gerekçe seçimi, istatistik, şekil biçimi |
-| `veri.py` | Veriyi bir kez indirir, temizler, eğitim/test diye böler; resmî bültenlerden dış test ve arşiv çıkarır |
-| `modeller.py` | Bütün modelleri bir kez eğitir; karar ve güven eşiklerini yalnızca eğitim verisinde seçer |
-| `deney1_kisayol.py` | Deney 1: platform adı değişince karar değişiyor mu? Kısayolu kapatma yolları |
-| `deney2_gerekce.py` | Deney 2: İzan gerekçesi ile standart açıklama yöntemlerinin uzman gerekçesiyle örtüşmesi |
-| `deney3_karar.py` | Deney 3: test ve dış test başarısı, zaman kayması, eşik, tutarlılık ve düşük güven uyarısı |
-| `saglamlik.py` | Veri sızıntısı, hüküm kalıbı ezberi, ablasyon, 5 farklı bölmede tekrar, ek veri etkisi |
-| `urun.py` | İzan'ın arşiv araması ve akış şemaları |
-| `anket.py` | Deney 4: anket ve uzman maddeleri, Google Form kodu (`hazirla`); yanıtların analizi (`analiz`) |
-| `berturk.py` | Büyük Türkçe dil modeliyle (BERTurk) Deney 1'in tekrarı (GPU) |
-| `gorsel.py` | Deney 5–6: bozulmuş görselleri tanıma, görsel–iddia uyumu |
-| `izan_cekirdek.py`, `izan_uygulama.py`, `izan_web.py` | İzan uygulaması (arşiv araması, gerekçe, uyarı, öğrenme modu, internette kanıt arama) |
-| `calistir.py` | Adımları sırayla çalıştırır ve her çalıştırmayı kaydeder |
+| `araclar.py` | Diğer dosyaların ortak kullandığı fonksiyonlar |
+| `veri_hazirla.py` | Ham veriyi temizler; eğitim, test ve arşiv tablolarını oluşturur |
+| `modelleri_egit.py` | Karar modellerini ve gerekçe seçiciyi eğitir |
+| `deney1_kisayol.py` | Platform adı değişince karar değişiyor mu? |
+| `deney2_gerekce.py` | Gerekçe seçme yöntemlerini karşılaştırır |
+| `deney3_karar.py` | Modeli hiç görmediği resmî bültenlerde sınar |
+| `dil_araclari.py` | Türkçe dil modelini (BERTurk) eğiten ve kullanan fonksiyonlar |
+| `dil_modeli.py` | Dil modelini eğitir ve ölçer; emin değilse karar vermez |
+| `ozet_deneyi.py` | Dil modeli doğrulayıcı özeti olmadan da karar verebiliyor mu? |
+| `saglamlik.py` | Sonuçların tesadüf olup olmadığını kontrol eder |
+| `arama_ve_uyari.py` | Arşiv aramasını, taktik ve dolandırıcılık uyarılarını ölçer |
+| `deney4_anket.py` | Anket ve uzman yanıtlarını analiz eder |
+| `eklenti_dizini.py` | Arşivi eklentinin kullandığı tek dosyaya çevirir |
+| `sunucu.py`, `uygulama.py` | Görsel ve video okuyan isteğe bağlı sunucu; öğrenme modu sayfası |
 
-Her kod dosyasının başında amacı, girdisi, çıktısı ve basit bir anlatımı vardır.
+Bütün deneyler `Izan_Deneyler.ipynb` defteriyle sırayla çalıştırılır.
 
-## Çalıştırma
+`pip install -r requirements.txt` ile kütüphaneler kurulur. Rastgelelik sabitlendiği için kod her çalıştırmada aynı sonucu verir; farklı bilgisayar ya da kütüphane sürümünde son basamak değişebilir. Dil modeli için ekran kartı (GPU) gerekir.
 
-Colab'da `Izan_Colab.ipynb` defterini açıp hücreleri sırayla çalıştırın. Bilgisayarda:
+## Yapay zeka kullanımı
 
-```
-pip install -r requirements.txt
-python kod/calistir.py --hizli      # BERTurk ve görseller hariç bütün adımlar
-python kod/calistir.py              # bütün adımlar
-```
+Kodların yazılmasında, açıklanmasında ve sadeleştirilmesinde yapay zeka aracından (Claude) yararlanılmıştır. Kullanılan araçlar ve kapsamı proje raporundaki "Yapay Zeka Araçları Kullanım Beyanı" bölümünde yazılıdır.
 
-Veri ve dil modelleri yalnızca ilk çalıştırmada indirilir. Bütün rastgele işlemler aynı tohumla (42) yapılır; aynı kod aynı sonuçları verir.
+## Gizlilik
+
+Anket katılımcılarına yanıtlarının yalnızca toplu olarak kullanılacağı söylenmiştir. Bu nedenle tek tek yanıtlar, imzalı formlar ve katılımcı bilgileri burada paylaşılmaz.
 
 ## Veri kaynakları
 
-- FCTR: Türkçe doğrulanmış iddialar veri seti (3 238 iddia)
-- Resmî dezenformasyon bültenleri (Hugging Face: `iletisim/dezenformasyon-bultenleri`)
-- Ek veri: iki bağımsız doğrulama platformunun yazıları (yalnızca ek veri deneyinde)
-
-Görsellerin kendisi saklanmaz; yalnızca sayısal parmak izleri tutulur. Anket yanıtlarında ad, e-posta ya da kimlik bilgisi yoktur.
+FCTR (Cekinel vd., 2024), resmî dezenformasyon bültenleri (`iletisim/dezenformasyon-bultenleri`), teyit.org (`HuntNes/teyit-analizleri`), Doğruluk Payı, Doğrula, MiDe22 (Toraman vd., 2024), TurkishFakeNewsDataset, Kaggle "Sahte Haber Analizi" ve Türkçe SMS veri seti (Karasoy ve Ballı, 2021).
