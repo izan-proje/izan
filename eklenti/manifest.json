@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "İzan – Dezenformasyon Uyarısı",
+  "version": "1.4",
+  "description": "Haber ve gönderileri doğrulanmış iddia arşivinde arar, gerekçesini gösterir; para, kod ya da şifre isteyen mesajlarda uyarır.",
+  "permissions": [
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "arkaplan.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "eslestir.js",
+        "tuzak.js",
+        "icerik.js"
+      ],
+      "css": [
+        "icerik.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "acilir.html",
+    "default_title": "İzan"
+  },
+  "icons": {
+    "16": "simge16.png",
+    "48": "simge48.png",
+    "128": "simge128.png"
+  }
+}

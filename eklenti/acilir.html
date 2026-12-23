@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<style>
+  body { width: 290px; margin: 0; padding: 14px; font: 13px/1.45 system-ui, "Segoe UI", sans-serif; color: #1f2937; }
+  h1 { font-size: 16px; margin: 0 0 4px; } .alt { color: #6b7280; margin: 0 0 12px; }
+  label { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 5px 7px; border: 1px solid #d1d5db; border-radius: 6px; }
+  #durum { margin-top: 10px; padding: 7px 9px; border-radius: 6px; background: #f3f4f6; }
+  #istatistik { margin-top: 8px; color: #374151; }
+  .iyi { color: #1e8449; } .kotu { color: #c0392b; }
+</style></head>
+<body>
+  <h1>İzan</h1>
+  <p class="alt">Gönderileri doğrulanmış iddia arşivinde arar, eşleşenleri etiketler; yeni gönderilerdeki ikna taktiklerini gösterir ve yanlış bilgiyi paylaşmadan önce sizi uyarır.</p>
+  <label><input type="checkbox" id="acik"> Sayfaları tara</label>
+  <label><input type="checkbox" id="gorsel"> Görsellerdeki yazıları da oku</label>
+  <label><input type="checkbox" id="hepsi"> Eşleşmeyen başlıklara da "doğrulanmamış" yaz</label>
+  <details><summary>Gelişmiş</summary>
+  <div>İzan sunucusu (isteğe bağlı; görseller ve videolar için)</div>
+  <input type="text" id="sunucu"></details>
+  <div id="durum">Sunucu kontrol ediliyor…</div>
+  <div id="istatistik"></div>
+  <script src="acilir.js"></script>
+</body></html>
