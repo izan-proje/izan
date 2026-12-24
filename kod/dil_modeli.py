@@ -4,8 +4,10 @@ dil_modeli.py: İzan'ın Türkçe dil modeli (BERTurk). Ekran kartı (GPU) gerek
 Basit model kelimeleri sayar; BERTurk cümleyi bütün olarak okur ve "doğru" ile
 "doğru değil" arasındaki farkı anlar. Hazır BERTurk modeli, doğrulanmış iddialarla
 yeniden eğitilir. Model emin değilse karar vermez (çekimser kalır).
+Bu, ilk sürümdür; İzan'da kullanılan son sürüm ozet_deneyi.py dosyasındadır.
 """
 import os
+import sys
 import numpy as np
 import pandas as pd
 from sklearn.metrics import f1_score
@@ -13,6 +15,7 @@ from sklearn.model_selection import StratifiedKFold
 from araclar import oku, basari, sonuc_kaydet, MODEL, SINIFLAR, TOHUM
 from dil_araclari import egit, olasilik, ayirici
 
+KAC_MODEL = int(sys.argv[1]) if len(sys.argv) > 1 else 6                  # bu çalıştırmada en çok kaç model eğitilsin?
 KAYIT = MODEL + "/berturk"                                               # olasılıkların kaydedileceği klasör
 os.makedirs(KAYIT, exist_ok=True)
 
@@ -31,12 +34,16 @@ if not os.path.exists(f"{KAYIT}/test.npy"):                              # daha 
     np.save(f"{KAYIT}/bulten.npy", olasilik(model, bulten))
     np.save(f"{KAYIT}/test.npy", olasilik(model, test))
     model.save_pretrained(f"{KAYIT}/model"); ayirici.save_pretrained(f"{KAYIT}/model")
+    KAC_MODEL -= 1
 
 # ---------- 3) Beş parçalı eğitim: her seferinde verinin beşte biri saklanır, model onu tahmin eder ----------
 bolme = StratifiedKFold(5, shuffle=True, random_state=TOHUM).split(egitim, egitim["kategori"])
 for no, (egitilen, saklanan) in enumerate(bolme):
     if os.path.exists(f"{KAYIT}/parca{no}.npz"):
         continue
+    if KAC_MODEL == 0:
+        sys.exit("Bu bölüm bitti. Kalan modeller sonraki defterde eğitilecek.")
+    KAC_MODEL -= 1
     parca = egitim.iloc[egitilen]
     yeni = ek_test_disi[~basi(ek_test_disi["claim"]).isin(basi(parca["claim"]))]
     model = egit(pd.concat([parca, yeni], ignore_index=True))

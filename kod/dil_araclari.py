@@ -3,13 +3,16 @@ dil_araclari.py: Türkçe dil modelini (BERTurk) eğiten ve kullanan fonksiyonla
 
 Tek başına çalıştırılmaz; dil_modeli.py ve ozet_deneyi.py bu fonksiyonları kullanır.
 """
+import os
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
 from transformers import AutoTokenizer, AutoModelForSequenceClassification, get_linear_schedule_with_warmup
-from araclar import SINIFLAR, TOHUM
+from araclar import SINIFLAR, TOHUM, VERI
 
-BERTURK = "dbmdz/bert-base-turkish-cased"                                # internetteki hazır Türkçe model
+BERTURK = VERI + "/hazir_modeller/dbmdz__bert-base-turkish-cased"          # projenin veri klasörüne kaydedilmiş hazır Türkçe model
+if not os.path.exists(BERTURK):
+    BERTURK = "dbmdz/bert-base-turkish-cased"                            # kayıtlı değilse internetten açılır
 CIHAZ = "cuda" if torch.cuda.is_available() else "cpu"                   # ekran kartı varsa onu kullan
 ayirici = AutoTokenizer.from_pretrained(BERTURK)                         # metni modelin anladığı parçalara böler
 

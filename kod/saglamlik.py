@@ -3,18 +3,15 @@ saglamlik.py: Sonuçlar tesadüf ya da hile olabilir mi?
 
 1) Sızıntı  : eğitimdeki iddialara çok benzeyen bültenler çıkarılınca sonuç değişiyor mu?
 2) Ezber    : yazıdaki "asılsız", "doğru değildir" gibi sözler silinince model çalışıyor mu?
-3) Ablasyon : parçalardan biri çıkarılınca başarı ne kadar düşüyor? (yalnızca eğitim verisi)
-4) Tekrar   : veri beş farklı biçimde bölününce sonuçlar aynı yönde mi?
+3) Tekrar   : veri beş farklı biçimde bölününce sonuçlar aynı yönde mi?
 """
 import random
 import re
-import numpy as np
 import pandas as pd
-from sklearn.metrics import f1_score
-from sklearn.model_selection import GroupKFold, StratifiedKFold, train_test_split
+from sklearn.model_selection import train_test_split
 from araclar import (oku, model_ac, tahmin, basari, yakalama, ek_veri, iddia_ve_kanit, iddia_modeli, kelime_modeli, karar_modeli,
                      cumle_tablosu, secici_egit, secici_puani, platform_testi, model_sozlugu, dil_modeli_ac, anlam_vektorleri,
-                     arama_metni, sonuc_kaydet, cubuk_grafik, OZELLIKLER, PLATFORM, TOHUM)
+                     arama_metni, sonuc_kaydet, PLATFORM)
 
 egitim, test, fctr, bulten = oku("egitim.csv"), oku("test.csv"), oku("fctr_temiz.csv"), oku("bulten_test.csv")
 karar_tum, sonuc = model_ac("karar_modeli_tum"), {}
@@ -37,28 +34,7 @@ model_tum = kelime_modeli(iddia_ve_kanit(fctr).map(sil), fctr["kategori"])
 sonuc["ezber"] = {"test_makro_F1": basari(test["kategori"], tahmin(model, iddia_ve_kanit(test).map(sil)))["makro_F1"],
                   "bulten_yakalama_%": yakalama(model_tum, iddia_ve_kanit(bulten).map(sil))}
 
-# ---------- 3a) Ablasyon: gerekçe seçicinin özellikleri ----------
-t = cumle_tablosu(egitim)
-denemeler = {"Bütün özellikler": OZELLIKLER, "Yalnızca kelimeler": ["kelime"], "Yalnızca konum": ["konum"]}
-for o in OZELLIKLER:
-    denemeler[o + " olmadan"] = [x for x in OZELLIKLER if x != o]        # özelliklerden birini çıkar
-sonuc["secici_ablasyon_F1"] = {}
-for ad, ozellikler in denemeler.items():
-    t["puan"] = 0.0
-    for e, s in GroupKFold(5).split(t, groups=t["yazi"]):                # aynı yazının cümleleri aynı parçada kalır
-        t.loc[t.index[s], "puan"] = secici_puani(secici_egit(t.iloc[e], ozellikler), t.iloc[s])
-    sonuc["secici_ablasyon_F1"][ad] = round(t.loc[t.groupby("yazi")["puan"].idxmax(), "F1"].mean(), 3)
-
-# ---------- 3b) Ablasyon: karar modelinin okuduğu metin ----------
-sonuc["girdi_ablasyon_makro_F1"] = {}
-for ad, metin in {"Yalnızca iddia": egitim["claim"], "Yalnızca kanıt": egitim["evidence"].astype(str), "İddia + kanıt": iddia_ve_kanit(egitim)}.items():
-    puanlar = []
-    for e, s in StratifiedKFold(5, shuffle=True, random_state=TOHUM).split(egitim, egitim["kategori"]):
-        karar = tahmin(kelime_modeli(metin.iloc[e], egitim["kategori"].iloc[e]), metin.iloc[s])
-        puanlar.append(f1_score(egitim["kategori"].iloc[s], karar, average="macro"))
-    sonuc["girdi_ablasyon_makro_F1"][ad] = round(100 * np.mean(puanlar), 1)
-
-# ---------- 4) Beş farklı bölmede baştan tekrar ----------
+# ---------- 3) Beş farklı bölmede baştan tekrar ----------
 satirlar = []
 for tohum in [1, 2, 3, 4, 5]:
     random.seed(tohum)
@@ -77,4 +53,3 @@ tekrar = pd.DataFrame(satirlar)
 sonuc["bes_bolme"] = {k: {"ortalama": round(tekrar[k].mean(), 3), "standart_sapma": round(tekrar[k].std(), 3)} for k in tekrar}
 
 sonuc_kaydet("saglamlik", sonuc)
-cubuk_grafik("ablasyon", "Gerekçe seçiciden bir özellik çıkarılınca (F1)", {k.replace(" ", "\n"): v for k, v in sonuc["secici_ablasyon_F1"].items()}, "F1")

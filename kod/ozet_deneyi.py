@@ -9,6 +9,7 @@ Her çözümde beş model eğitilir. Hem tek tek modellere hem beş modelin orta
 Hangi çözümün seçileceğine yalnızca eğitim verisindeki sonuca bakılarak karar verilir.
 """
 import os
+import sys
 import numpy as np
 import pandas as pd
 from sklearn.metrics import f1_score
@@ -27,6 +28,9 @@ ek = ek[(ek["kategori"] != "Yanlış") & ~basi(ek["claim"]).isin(basi(test["clai
 
 
 # ---------- 2) Beş parçalı eğitim ----------
+kalan = [int(sys.argv[1]) if len(sys.argv) > 1 else 10]                  # bu çalıştırmada en çok kaç model eğitilsin?
+
+
 def bes_model(ad, gizleme):
     """Beş model eğitir; her model eğitimde görmediği parçayı, test setini ve bültenleri tahmin eder."""
     klasor = f"{MODEL}/ozet_deneyi_{ad}"
@@ -36,6 +40,9 @@ def bes_model(ad, gizleme):
     for no, (egitilen, disarida) in enumerate(StratifiedKFold(5, shuffle=True, random_state=TOHUM).split(egitim, y)):
         dosya = f"{klasor}/parca{no}.npz"
         if not os.path.exists(dosya):                                    # biten parça yeniden eğitilmez
+            if kalan[0] == 0:
+                sys.exit("Bu bölüm bitti. Kalan modeller sonraki defterde eğitilecek.")
+            kalan[0] -= 1
             print(f"{ad}: {no + 1}. model eğitiliyor", flush=True)
             model = egit(pd.concat([egitim.iloc[egitilen], ek], ignore_index=True), gizleme)
             tahminler = {"bulten": olasilik(model, bulten)}
@@ -63,6 +70,15 @@ def pay_sec(P):
     return max(adaylar, key=lambda pay: f1_score(y, karar_ver(P, pay), average="macro"))
 
 
+kesin = np.isin(y_test, ["Doğru", "Yanlış"])                             # doğrulayıcının açıkça doğru ya da yanlış dediği iddialar
+
+
+def kesin_basari(karar, secim):
+    """Seçilen kesin hükümlü iddialardaki başarı."""
+    return {"iddia": int(secim.sum()), "dogruluk": round(100 * np.mean(y_test[secim] == karar[secim]), 1),
+            "makro_F1": round(100 * f1_score(y_test[secim], karar[secim], labels=["Doğru", "Yanlış"], average="macro"), 1)}
+
+
 yakalama = lambda P, pay: round(100 * np.mean(karar_ver(P, pay) == "Yanlış"), 1)
 sonuc, PAYSIZ = {}, np.zeros(3)
 for ad, gizleme in [("karma", 0.5), ("ozetsiz", 1.0)]:
@@ -77,7 +93,9 @@ for ad, gizleme in [("karma", 0.5), ("ozetsiz", 1.0)]:
                 "test_bes_model": basari(y_test, karar_ver(ortak, PAYSIZ)),
                 "test_bes_model_payli": {"pay": pay.tolist(), **basari(y_test, karar_ver(ortak, pay))},
                 "karar_verilen_%": round(100 * emin.mean(), 1),
-                "emin_oldugu_iddialar": basari(y_test[emin], karar_ver(ortak, PAYSIZ)[emin])}
+                "emin_oldugu_iddialar": basari(y_test[emin], karar_ver(ortak, PAYSIZ)[emin]),
+                "kesin_hukumlu": kesin_basari(karar_ver(ortak, PAYSIZ), kesin),
+                "kesin_hukumlu_ve_emin": kesin_basari(karar_ver(ortak, PAYSIZ), kesin & emin)}
     tek = [yakalama(P, PAYSIZ) for P in bultenler]
     r["bulten_yakalama_%"] = {"tek_tek": tek, "ortalama": round(np.mean(tek), 1), "standart_sapma": round(np.std(tek, ddof=1), 1),
                               "bes_model": yakalama(np.mean(bultenler, axis=0), PAYSIZ),
