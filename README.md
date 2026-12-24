@@ -30,17 +30,18 @@ TÜBİTAK 2204-A Lise Öğrencileri Araştırma Projeleri Yarışması, 2026-202
 | `deney2_gerekce.py` | Gerekçe seçme yöntemlerini karşılaştırır |
 | `deney3_karar.py` | Modeli hiç görmediği resmî bültenlerde sınar |
 | `dil_araclari.py` | Türkçe dil modelini (BERTurk) eğiten ve kullanan fonksiyonlar |
-| `dil_modeli.py` | Dil modelini eğitir ve ölçer; emin değilse karar vermez |
-| `ozet_deneyi.py` | Dil modeli doğrulayıcı özeti olmadan da karar verebiliyor mu? |
+| `dil_modeli.py` | Dil modelinin ilk sürümünü eğitir ve ölçer |
+| `ozet_deneyi.py` | Dil modelinin son sürümü: beş model, eğitimde özetlerin yarısı gizli; emin değilse karar vermez |
 | `saglamlik.py` | Sonuçların tesadüf olup olmadığını kontrol eder |
+| `ablasyon.py` | Yöntemin parçalarını tek tek çıkarıp katkılarını ölçer |
 | `arama_ve_uyari.py` | Arşiv aramasını, taktik ve dolandırıcılık uyarılarını ölçer |
 | `deney4_anket.py` | Anket ve uzman yanıtlarını analiz eder |
 | `eklenti_dizini.py` | Arşivi eklentinin kullandığı tek dosyaya çevirir |
 | `sunucu.py`, `uygulama.py` | Görsel ve video okuyan isteğe bağlı sunucu; öğrenme modu sayfası |
 
-Bütün deneyler `Izan_Deneyler.ipynb` defteriyle sırayla çalıştırılır.
+Deneyler, 1'den 7'ye numaralanmış defterlerle sırayla çalıştırılır. Uzun eğitimler iki deftere bölünmüştür. Eğitilen modellerin tahminleri saklanır; kayıtlı olan yeniden eğitilmez.
 
-`pip install -r requirements.txt` ile kütüphaneler kurulur. Rastgelelik sabitlendiği için kod her çalıştırmada aynı sonucu verir; farklı bilgisayar ya da kütüphane sürümünde son basamak değişebilir. Dil modeli için ekran kartı (GPU) gerekir.
+`pip install -r requirements.txt` ile kütüphaneler kurulur. Rastgelelik sabitlendiği için kod her çalıştırmada aynı sonucu verir; farklı bilgisayar ya da kütüphane sürümünde son basamak değişebilir. Dil modeli için ekran kartı (GPU) gerekir; ekran kartında yeniden eğitilen dil modelinin sonucu birkaç puan değişebilir.
 
 ## Yapay zeka kullanımı
 
