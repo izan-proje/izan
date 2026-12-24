@@ -109,15 +109,23 @@ const IzanEslestir = (() => {
   // Yorumlarda itiraz: yorumlar da yanılabileceği için karar değil, yalnızca işaret olarak kullanılır.
   const ITIRAZ = /yalan|sahte|as[ıi]ls[ıi]z|do[ğg]ru de[ğg]il|fake|yalanland|uydurma|dolandır|inanmay[ıi]n|yanl[ıi][şs] (haber|bilgi)|palavra|dezenformasyon|teyit/i;
   const itiraz = (metin) => ITIRAZ.test(String(metin).replace(/İ/g, "i").replace(/I/g, "ı").toLowerCase());
+  // ---- Yanlışı düzelten gönderiler ----
+  // "Bu iddia yanlış" diyen ya da "… zararlı mı?" diye soran gönderi de arşivle eşleşir, ama kendisi yanlış bilgi yaymaz.
+  // Böyle gönderide "YANLIŞ" yerine "İDDİA İNCELENDİ" yazılır; doğrulayıcının kararı yine gösterilir.
+  const DUZELTME = /iddia[a-zçğıöşü]* .{0,30}(yanlış|doğru değil|asılsız|gerçek değil|yalan)|yalanla(dı|ndı|yarak|mış)|doğru değil|gerçek değil|gerçek dışı|gerçeği yansıtm|asılsız|montaj|uydurma|yalan haber|haber(ler)?i? (yalan|sahte)|teyit|dezenformasyon|şehir efsanesi|söylenti|dedikodu|bilinen yanlış|yanlış bilgi|sanılanın aksine|zararlı değil|(bilimsel|bir) (karşılığı|dayanağı|kanıtı?|açıklaması) (yok|bulunm)|iddia edil(di|iyor|miş)|iddiası(\s*https?:\S*)?\s*$|anlamına gelm(iyor|ez)|(^|\s)m[ıiuü](\s+yoksa[^?]*|dır|dir|dur|dür)?\s*\?/;
+  const duzeltme = (metin) => DUZELTME.test(trKucuk(metin));
+  function duzeltmeyseDegistir(s) {
+    return (s.durum === "yanlis" || s.durum === "karisik") && !s.yorumdan && duzeltme(s.metin || "") ? { ...s, asil: s.durum, durum: "inceleme", dolandiricilik: false } : s;
+  }
   function etiketle(metin) {
     let en = [-1, 0];
     for (const p of (metin.length > 300 ? metinParcalari(metin) : [metin])) { const s = enIyi(p); if (s[1] > en[1]) en = s; }
     if (en[0] < 0 || en[1] < D.esik) { const t = taktikler(metin); return t.length ? { metin, durum: "dikkat", taktikler: t } : { metin, durum: "yok" }; }
     const k = D.kayit[en[0]];
-    return { metin, durum: k[1], karar: { yanlis: "Yanlış", dogru: "Doğru", karisik: "Belirsiz/Karışık" }[k[1]],
+    return duzeltmeyseDegistir({ metin, durum: k[1], karar: { yanlis: "Yanlış", dogru: "Doğru", karisik: "Belirsiz/Karışık" }[k[1]],
              benzerlik: Math.round(en[1] * 100) / 100, eslesen_iddia: k[0], gerekce: k[2], kaynak: k[3], tarih: k[4],
-             adres: k[5], dolandiricilik: !!k[6], yerel: true };
+             adres: k[5], dolandiricilik: !!k[6], yerel: true });
   }
-  return { hazirla, etiketle, taktikler, adresle, itiraz, DOGRULAYICI, hazir: () => D !== null, aramaMetni, gonderiTemizle, vektor };
+  return { hazirla, etiketle, duzeltme, duzeltmeyseDegistir, taktikler, adresle, itiraz, DOGRULAYICI, hazir: () => D !== null, aramaMetni, gonderiTemizle, vektor };
 })();
 if (typeof module !== "undefined") module.exports = IzanEslestir;

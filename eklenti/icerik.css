@@ -2,6 +2,7 @@
   font: 600 11px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: .2px; vertical-align: middle;
   cursor: pointer; white-space: nowrap; color: #fff; text-decoration: none !important; }
 .izan-yanlis { background: #c0392b; }
+.izan-inceleme { background: #2c5f8a; }
 .izan-dogru { background: #1e8449; }
 .izan-karisik { background: #d68910; }
 .izan-dolandiricilik { background: #6c1d8f; }

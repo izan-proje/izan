@@ -36,7 +36,7 @@ const GONDERI = [
 // Kullanıcının kendi yazdığı mesajlar (WhatsApp Web, Telegram Web)
 const KENDI = ".message-out, .bubble.is-out, .Message.own";
 const BASLIK = 'h1, h2, h3, h4, [role="heading"], article a, a[href]';
-const ETIKET_YAZI = { yanlis: "İzan: YANLIŞ", dogru: "İzan: DOĞRU", karisik: "İzan: KARIŞIK", dikkat: "İzan: DİKKAT", yok: "İzan: doğrulanmamış" };
+const ETIKET_YAZI = { yanlis: "İzan: YANLIŞ", dogru: "İzan: DOĞRU", karisik: "İzan: KARIŞIK", dikkat: "İzan: DİKKAT", inceleme: "İzan: İDDİA İNCELENDİ", yok: "İzan: doğrulanmamış" };
 const KARAR_YAZI = { yanlis: "yanlış", dogru: "doğru", karisik: "karışık / belirsiz" };
 let ayar = { acik: true, hepsini_goster: false, gorseller: true, sunucu: "" };
 let uyari = 0;
@@ -130,8 +130,12 @@ function kutuYap(s) {
     u.textContent = "Doğrulayıcılar bu iddiayı bir dolandırıcılık girişimi olarak incelemiş. Bağlantılara tıklamayın; kimlik, kart ya da şifre bilgilerinizi paylaşmayın.";
     k.append(u);
   }
+  if (s.durum === "inceleme") {
+    const u = document.createElement("p"); u.className = "izan-not";
+    u.textContent = "Bu gönderi yanlış bilgiyi düzeltiyor ya da soru soruyor olabilir. Aşağıdaki karar gönderi için değil, iddia içindir."; k.append(u);
+  }
   if (s.okunan_yazi && (s.kaynak_tur === "gorsel" || s.kaynak_tur === "video")) k.append(satir(s.kaynak_tur === "video" ? "Videoda duyulan:" : "Görselde okunan yazı:", "“" + s.okunan_yazi.slice(0, 160) + (s.okunan_yazi.length > 160 ? "…" : "") + "”"));
-  k.append(satir("Doğrulayıcıların kararı:", KARAR_YAZI[s.durum]));
+  k.append(satir(s.asil ? "Doğrulayıcıların iddia hakkındaki kararı:" : "Doğrulayıcıların kararı:", KARAR_YAZI[s.asil || s.durum]));
   k.append(satir("Eşleşen doğrulanmış iddia:", s.eslesen_iddia));
   if (s.gerekce) k.append(satir("Gerekçe:", "“" + s.gerekce + "”"));
   k.append(satir("Kaynak:", `${s.kaynak}${s.tarih && s.tarih !== "nan" ? ", " + s.tarih : ""}` + (s.yorumdan ? " · yorumdaki bağlantı" : ` · benzerlik ${s.benzerlik}`)));
@@ -140,7 +144,7 @@ function kutuYap(s) {
   not.textContent = s.yorumdan ? "Bu doğrulama, gönderinin altındaki bir yorumda paylaşılan bağlantıdan bulundu. Aynı konu olup olmadığını kaynağa bakarak kontrol edin."
     : "İzan bu içeriği daha önce doğrulanmış bir iddiaya benzetti. Aynı iddia olup olmadığını kaynağa bakarak kontrol edin.";
   const okunacak = (s.dolandiricilik ? "Dikkat, dolandırıcılık. Bağlantılara tıklamayın, bilgilerinizi paylaşmayın. " : "") +
-    `Doğrulayıcıların kararı: ${KARAR_YAZI[s.durum]}. İddia: ${s.eslesen_iddia}. ` + (s.gerekce ? `Gerekçe: ${s.gerekce}` : "");
+    `Doğrulayıcıların iddia hakkındaki kararı: ${KARAR_YAZI[s.asil || s.durum]}. İddia: ${s.eslesen_iddia}. ` + (s.gerekce ? `Gerekçe: ${s.gerekce}` : "");
   k.append(not, dugmeler(s, okunacak));
   return k;
 }
@@ -162,6 +166,7 @@ const KAPSAYICI = '[role="article"], article, [data-testid="tweet"], [data-pagel
 const RISKLI = new Set(["yanlis", "dolandiricilik", "dikkat", "tuzak"]);
 
 function etiketKoy(el, s) {
+  s = IzanEslestir.duzeltmeyseDegistir({ ...s, metin: s.metin || el.innerText || "" });      // sunucudan gelen sonuç için de geçerli
   const kap0 = el.closest(KAPSAYICI); if (kap0 && !kap0.izanMesaj) { kap0.izanMesaj = el; kap0.izanIlk = s; }
   if ((s.durum === "yok" || s.durum === "dikkat") && !el.closest(KENDI)) {      // kullanıcının kendi yazdığı mesaj hariç
     const t = IzanTuzak.bul([s.metin || el.innerText || "", ...[...el.querySelectorAll("a[href]")].map((a) => a.href)].join(" "));
