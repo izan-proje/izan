@@ -23,7 +23,7 @@ function okunacak(s) {
   if (s.durum === "tuzak") return `Dikkat. ${s.tuzak.baslik} ${s.tuzak.yap}`;
   if (s.durum === "dikkat") return "Dikkat. Bu gönderi doğrulanmamış ama yanlış bilgide sık görülen taktikler içeriyor. " + s.taktikler.map((t) => t.ad + ". " + t.ipucu).join(" ");
   return (s.dolandiricilik ? "Dikkat, dolandırıcılık. Bağlantılara tıklamayın, bilgilerinizi paylaşmayın. " : "") +
-    `Doğrulayıcıların kararı: ${{ yanlis: "yanlış", dogru: "doğru", karisik: "karışık" }[s.durum]}. İddia: ${s.eslesen_iddia}. ` + (s.gerekce ? "Gerekçe: " + s.gerekce : "");
+    `Doğrulayıcıların kararı: ${{ yanlis: "yanlış", dogru: "doğru", karisik: "karışık" }[s.asil || s.durum]}. İddia: ${s.eslesen_iddia}. ` + (s.gerekce ? "Gerekçe: " + s.gerekce : "");
 }
 function kart(s, kaynak) {
   if (s && s.durum === "tuzak") {
@@ -39,10 +39,11 @@ function kart(s, kaynak) {
       `<p class="not">Paylaşmadan önce haberi resmî kurumların ya da doğrulama sitelerinin sayfalarında arayın.</p>` + dugmeler(i, s) + `</div>`;
   }
   if (!s || s.durum === "yok") return `<div class="kart"><span class="etiket yok">Eşleşme yok</span><p>${kaynak ? esc(kaynak) + ": " : ""}Bu içerik doğrulanmış bir iddiaya benzemiyor. Bu, içeriğin doğru olduğu anlamına gelmez; paylaşmadan önce resmî kaynaklara bakın.</p></div>`;
-  const ad = s.dolandiricilik ? "DOLANDIRICILIK" : { yanlis: "YANLIŞ", dogru: "DOĞRU", karisik: "KARIŞIK" }[s.durum];
+  const ad = s.dolandiricilik ? "DOLANDIRICILIK" : { yanlis: "YANLIŞ", dogru: "DOĞRU", karisik: "KARIŞIK", inceleme: "İDDİA İNCELENDİ" }[s.durum];
   return `<div class="kart"><span class="etiket ${s.dolandiricilik ? "dolandiricilik" : s.durum}">İzan: ${ad}</span>` +
     (s.dolandiricilik ? `<p class="uyari">Doğrulayıcılar bunu bir dolandırıcılık girişimi olarak incelemiş. Bağlantılara tıklamayın; kimlik, kart ya da şifre bilgilerinizi paylaşmayın.</p>` : "") +
     (kaynak ? `<p class="not">${esc(kaynak)}</p>` : "") +
+    (s.asil ? `<p class="not">Bu yazı yanlış bilgiyi düzeltiyor ya da soru soruyor olabilir. Doğrulayıcıların iddia hakkındaki kararı: <b>${{ yanlis: "yanlış", karisik: "karışık" }[s.asil]}</b>.</p>` : "") +
     `<p><b>Eşleşen doğrulanmış iddia:</b> ${esc(s.eslesen_iddia)}</p>` +
     (s.gerekce ? `<p><b>Gerekçe:</b> “${esc(s.gerekce)}”</p>` : "") +
     `<p><b>Kaynak:</b> ${esc(s.kaynak)}${s.tarih ? ", " + esc(s.tarih) : ""} · ${s.yorumdan ? "doğrulama bağlantısı" : "benzerlik " + s.benzerlik}</p>` +

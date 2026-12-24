@@ -1,5 +1,5 @@
 // sw.js — Paylaş menüsünden gelen yazı, bağlantı ve görseli alır; arşivi çevrim dışı kullanım için saklar.
-const SAKLA = "izan-v6";
+const SAKLA = "izan-v7";
 self.addEventListener("install", (e) => e.waitUntil(caches.open(SAKLA).then((c) => c.addAll(["./", "index.html", "uygulama.js", "eslestir.js", "tuzak.js", "arsiv_dizin.json", "manifest.webmanifest", "ios_kural.txt", "simge192.png"])).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x.startsWith("izan-v") && x !== SAKLA).map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {
